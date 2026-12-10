@@ -191,4 +191,4 @@ A two-part printed box, split just above the PCB: a shallow base (floor, standof
 
 1. When the DRV8874s arrive: CS to GND ≈ 2.49k on each.
 2. When rev A arrives: dry-fit every module (see [Rev A assembly notes](#rev-a-assembly-notes)), print the enclosure and check the fit against the bare PCB.
-3. Bring-up order: power only (no modules) → regulators → ESP32 → one subsystem at a time, with a PCB pin-map version of the Phase 1 test sketches. Anything bring-up finds goes into rev B.
+3. Bring-up: follow the [rev A bring-up checklist](revA-bringup.md). Anything it finds goes into rev B.
