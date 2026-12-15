@@ -47,9 +47,11 @@ Work top to bottom and stop at the first thing that's off. Use the four test pad
 - [ ] Adapter unplugged, ESP32 in, USB only: the ESP32 boots, and U1's VOUT pad stays ≈ 0 V (D2 blocks backfeed).
 - [ ] USB unplugged, adapter in: ESP32 boots, 3V3 pad ≈ 3.3 V.
 - [ ] Both connected: no change, nothing warm.
-- [ ] Flash a test sketch using `firmware/freddy_pcb_pins.h`: RGB LED (GPIO48) blinks, the VMON reading matches VMOT on the meter.
+- [ ] Flash [`freddy_pcb_test`](../firmware/freddy_pcb_test/): the RGB LED (GPIO48) blinks green once a second, and VMOT on the page matches the meter.
 
 ## 7. Subsystems, one at a time (adapter off while inserting a module)
+
+All from the `freddy_pcb_test` page. For the full eye positioning test, flash `freddy_head_web` with `USE_PCB_PINS 1`.
 
 - [ ] **I2C:** AS5600 on the Qwiic port (J14) shows up at 0x36.
 - [ ] **TB6612 + head:** eye LEDs (J10) dim and flicker; eye motor (J11) runs.
