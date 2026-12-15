@@ -17,7 +17,7 @@
     Head:   eye LEDs on/off/dim, eye motor forward pulse
     Arms:   shoulder pulses (duty %, ms; capped at 1.5 s, trips at 2.5 A),
             elbow home / step / middle (resent every second, like the stock board)
-    Audio:  1 s test tone through the amp
+    Audio:  1 s test tone through the amp, volume 1-100% (default 20%)
 
   Serial: x or space = stop everything, ? = version and address. The boot lines print
   before the serial monitor reconnects after a reset, so press ? to see them again.
@@ -39,7 +39,7 @@
 #define AP_PASS "fazbear1987"
 #endif
 
-#define FW_VERSION "1.0.2"
+#define FW_VERSION "1.0.3"
 const char *FW_BUILD = __DATE__ " " __TIME__;
 
 const float DIV = 69.0f / 22.0f;           // VMON divider 47k / 22k
@@ -59,6 +59,7 @@ const int ELBOW_MIN = -700, ELBOW_MAX[2] = {350, 550};
 uint32_t lastElbow = 0;
 int ledPct = 0;
 uint32_t toneUntil = 0;
+int toneVol = 20;                          // % of full scale (20% is about 0.1 W into the speaker)
 String msg = "ready";
 String i2cFound = "not scanned";
 
@@ -144,7 +145,7 @@ void toneChunk() {                          // feeds 440 Hz while a tone is play
   static float ph = 0;
   int16_t buf[256 * 2];
   for (int i = 0; i < 256; i++) {
-    int16_t s = (int16_t)(6000 * sinf(ph));  // about 1/5 of full scale
+    int16_t s = (int16_t)(toneVol * 327 * sinf(ph));
     ph += 2 * PI * 440 / 16000; if (ph > 2 * PI) ph -= 2 * PI;
     buf[2 * i] = buf[2 * i + 1] = s;
   }
@@ -183,7 +184,7 @@ input{width:70px;font:inherit;padding:6px;border-radius:6px;border:1px solid var
 <h2>Elbows</h2>
 <div class="row"><span class="lbl">Right (J4)</span><button onclick="c('elb',0,'home')">Home</button><button onclick="c('elb',0,'dn')">&minus;50</button><button onclick="c('elb',0,'up')">+50</button><button onclick="c('elb',0,'mid')">0</button></div>
 <div class="row"><span class="lbl">Left (J7)</span><button onclick="c('elb',1,'home')">Home</button><button onclick="c('elb',1,'dn')">&minus;50</button><button onclick="c('elb',1,'up')">+50</button><button onclick="c('elb',1,'mid')">0</button></div>
-<h2>Audio</h2><div class="row"><button onclick="c('tone')">Test tone (1 s)</button></div>
+<h2>Audio</h2><div class="row"><span class="lbl">Volume</span><input id="vol" value="20"> % <button onclick="c('tone',v('vol'))">Test tone (1 s)</button></div>
 <script>
 const $=id=>document.getElementById(id),v=id=>$(id).value;
 function c(a,x='',y=''){fetch(`/c?a=${a}&x=${x}&y=${y}&d=${v('sd')}&m=${v('sm')}`).then(r=>r.text()).then(t=>$('msg').textContent=t)}
@@ -211,7 +212,7 @@ void handleCmd() {
     else if (y == "up") elbowGo(w, elbowPos[w] + 50);
     else if (y == "dn") elbowGo(w, elbowPos[w] - 50);
   }
-  else if (a == "tone") { toneUntil = millis() + 1000; say("test tone 440 Hz, 1 s"); }
+  else if (a == "tone") { toneVol = constrain(x, 1, 100); toneUntil = millis() + 1000; say(String("test tone 440 Hz, 1 s at ") + toneVol + "%"); }
   server.send(200, "text/plain", msg);
 }
 
