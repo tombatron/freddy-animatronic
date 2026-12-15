@@ -26,4 +26,4 @@ const int PIN_I2S_BCLK     = 40;
 const int PIN_I2C_SDA      = 41;
 const int PIN_I2C_SCL      = 42;
 const int PIN_I2S_DOUT     = 47;
-const int PIN_RGB_LED      = 48;   // onboard WS2812 status LED
+const int PIN_STATUS_LED   = 48;   // onboard WS2812 (the core already defines PIN_RGB_LED)

@@ -132,7 +132,7 @@ def pin_header():
         if io.startswith("IO"):
             name = "PIN_" + net.replace("+", "").replace("-", "_")
             lines.append(f"const int {name:<16} = {io[2:]};")
-    lines += [f"const int {'PIN_RGB_LED':<16} = 48;   // onboard WS2812 status LED", ""]
+    lines += [f"const int {'PIN_STATUS_LED':<16} = 48;   // onboard WS2812 (the core already defines PIN_RGB_LED)", ""]
     path = os.path.join(ROOT, "firmware", "freddy_pcb_pins.h")
     with open(path, "w") as f:
         f.write("\n".join(lines))

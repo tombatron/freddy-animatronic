@@ -308,6 +308,6 @@ void loop() {
   // status LED: slow green heartbeat
   static uint32_t hb = 0;
   static bool lit = false;
-  if (now - hb > 1000) { hb = now; lit = true; rgbLedWrite(PIN_RGB_LED, 0, 12, 0); }
-  else if (lit && now - hb > 80) { lit = false; rgbLedWrite(PIN_RGB_LED, 0, 0, 0); }
+  if (now - hb > 1000) { hb = now; lit = true; rgbLedWrite(PIN_STATUS_LED, 0, 12, 0); }
+  else if (lit && now - hb > 80) { lit = false; rgbLedWrite(PIN_STATUS_LED, 0, 0, 0); }
 }
