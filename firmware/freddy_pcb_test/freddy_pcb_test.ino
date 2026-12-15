@@ -6,7 +6,7 @@
   WiFi: copy secrets.h.example to secrets.h (same file as freddy_web). Without it,
   Freddy starts an access point "Freddy" (password "fazbear1987") at http://192.168.4.1
 
-    http://freddy.local   (or the IP printed on the serial monitor)
+    http://freddy.local   (redirects to the IP, which skips the sometimes-slow .local lookup)
 
   STOCK BOARD DISCONNECTED. Follow docs/revA-bringup.md, step 7: plug in one module and
   one Freddy cable at a time, with the adapter unplugged while you do.
@@ -38,7 +38,7 @@
 #define AP_PASS "fazbear1987"
 #endif
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.0.1"
 const char *FW_BUILD = __DATE__ " " __TIME__;
 
 const float DIV = 69.0f / 22.0f;           // VMON divider 47k / 22k
@@ -262,7 +262,18 @@ void setup() {
   delay(1000);
   Serial.printf("\n# freddy_pcb_test v%s (%s)\n", FW_VERSION, FW_BUILD);
   setupWifi();
-  server.on("/", [] { server.send_P(200, "text/html", PAGE); });
+  server.on("/", [] {
+    // Reached by name (freddy.local)? Send the browser to the IP: .local lookups can stall
+    // for ~5 s at random, and after this one the page and its requests skip them.
+    String ip = WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : WiFi.softAPIP().toString();
+    String host = server.hostHeader();
+    if (host.length() && host != ip && !host.startsWith(ip + ":")) {
+      server.sendHeader("Location", "http://" + ip + "/", true);
+      server.send(302, "text/plain", "");
+      return;
+    }
+    server.send_P(200, "text/html", PAGE);
+  });
   server.on("/c", handleCmd);
   server.on("/s", handleStatus);
   server.begin();
