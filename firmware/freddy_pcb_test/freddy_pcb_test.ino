@@ -19,7 +19,8 @@
             elbow home / step / middle (resent every second, like the stock board)
     Audio:  1 s test tone through the amp
 
-  Serial: x or space = stop everything.
+  Serial: x or space = stop everything, ? = version and address. The boot lines print
+  before the serial monitor reconnects after a reset, so press ? to see them again.
 */
 
 #include <WiFi.h>
@@ -38,7 +39,7 @@
 #define AP_PASS "fazbear1987"
 #endif
 
-#define FW_VERSION "1.0.1"
+#define FW_VERSION "1.0.2"
 const char *FW_BUILD = __DATE__ " " __TIME__;
 
 const float DIV = 69.0f / 22.0f;           // VMON divider 47k / 22k
@@ -226,6 +227,12 @@ void handleStatus() {
   server.send(200, "application/json", b);
 }
 
+void printInfo() {
+  Serial.printf("# freddy_pcb_test v%s (%s)\n", FW_VERSION, FW_BUILD);
+  if (WiFi.status() == WL_CONNECTED) Serial.printf("# http://freddy.local  or  http://%s\n", WiFi.localIP().toString().c_str());
+  else Serial.printf("# access point \"Freddy\" (password %s): http://%s\n", AP_PASS, WiFi.softAPIP().toString().c_str());
+}
+
 void setupWifi() {
   WiFi.setHostname("freddy");
   bool joined = false;
@@ -236,11 +243,9 @@ void setupWifi() {
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(250);
   joined = WiFi.status() == WL_CONNECTED;
 #endif
-  if (joined) Serial.printf("# http://freddy.local  or  http://%s\n", WiFi.localIP().toString().c_str());
-  else {
+  if (!joined) {
     WiFi.mode(WIFI_AP);
     WiFi.softAP("Freddy", AP_PASS);
-    Serial.printf("# access point \"Freddy\": http://%s\n", WiFi.softAPIP().toString().c_str());
   }
   if (MDNS.begin("freddy")) MDNS.addService("http", "tcp", 80);
 }
@@ -254,14 +259,15 @@ void setup() {
   analogSetAttenuation(ADC_11db);
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);
+  for (uint32_t t0 = millis(); !Serial && millis() - t0 < 3000;) delay(10);   // give the monitor a moment to reconnect
   Serial1.begin(9600, SERIAL_8N1, -1, PIN_ELBOW_R_TX);
   Serial2.begin(9600, SERIAL_8N1, -1, PIN_ELBOW_L_TX);
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, 100000);
   i2s.setPins(PIN_I2S_BCLK, PIN_I2S_WS, PIN_I2S_DOUT);
   if (!i2s.begin(I2S_MODE_STD, 16000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO)) Serial.println("# I2S failed to start");
   delay(1000);
-  Serial.printf("\n# freddy_pcb_test v%s (%s)\n", FW_VERSION, FW_BUILD);
   setupWifi();
+  printInfo();
   server.on("/", [] {
     // Reached by name (freddy.local)? Send the browser to the IP: .local lookups can stall
     // for ~5 s at random, and after this one the page and its requests skip them.
@@ -288,7 +294,7 @@ void setup() {
 void loop() {
   esp_task_wdt_reset();
   server.handleClient();
-  while (Serial.available()) { char ch = Serial.read(); if (ch == 'x' || ch == ' ') stopAll("serial"); }
+  while (Serial.available()) { char ch = Serial.read(); if (ch == 'x' || ch == ' ') stopAll("serial"); else if (ch == '?') printInfo(); }
   uint32_t now = millis();
 
   // shoulder pulses: end on time or trip on current
