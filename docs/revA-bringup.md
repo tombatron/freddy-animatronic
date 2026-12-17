@@ -4,6 +4,8 @@ Work top to bottom and stop at the first thing that's off. Use the four test pad
 
 ## 1. Unpowered, bare board (SMD parts only)
 
+For a full trace-by-trace check before soldering, see [testing a board before soldering](revA-board-pretest.md).
+
 - [ ] Look over it: no bridges, tombstones or missing parts. R24, R25 empty (not fitted on purpose).
 - [ ] Resistance to GND, meter on ohms. None should read near 0Ω:
   - VMOT (with C1 fitted it starts low and climbs as the cap charges; that's fine)
