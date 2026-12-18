@@ -154,13 +154,15 @@ Working: power input and protection, both regulators, ESP32, I2C + AS5600, TB661
 - **Left elbow: wired with black as ground.** On the left arm black is the *signal* (see J4/J7 above). Symptom: J7 SIG idles at ~1V with the elbow plugged in (the elbow finds ground through its signal input), 3.3V unplugged. Fix: far white to pad 1, black to pad 3.
 - **Left shoulder: U4 VIN socket joint open.** Looked fine, beeped from pin to pad, but the pad didn't reach VMOT. Re-making that one joint fixed it. Check: module VIN pin beeps to the VMOT test pad.
 - **Stray strand across J7 pads 2-3** put 7.2V on the elbow signal line. Tin and trim pigtail wires; check neighbouring pads after each pigtail ([pre-solder test](revA-board-pretest.md), section 7).
-- **Right shoulder switch reads off at the top.** Board side proven (jumper J5 pad 1 to 3 shows ON). Still open: in the arm or its plug.
+- **Shoulder switches (J5, J8) can't be read on rev A.** Cable 3 is two mechanical switches, not a powered sensor: home = yellow–white (closed with the arm down), top = red–black (closed fully up). Rev A powers red through 220Ω and leaves white unconnected, so the home switch has no source and the top switch just shorts pad 1 to GND (harmless, ~15 mA). Rev A runs the shoulders without them: timed moves, current sense for stalls. (A pad 1 to pad 4 jumper would make yellow read HIGH at home, if ever wanted.)
 
-For rev B: print the per-arm wire colors on the J4/J7 silkscreen.
+For rev B:
+- Print the per-arm wire colors on the J4/J7 silkscreen.
+- Shoulder switches (J5/J8): white to GND, yellow to its GPIO with a 10k pull-up (home: LOW at home); black to GND, red to a second GPIO with a 10k pull-up (top: LOW fully up). Drop R22/R23. Needs two more GPIOs for the top switches.
 
 ## Open questions
 
-1. **Cable 3 white wire.** Still unknown. It goes to a test point only, so nothing depends on it.
+1. **Cable 3 white wire.** Solved: it's the home switch's other side (see bring-up results).
 2. **Elbow current.** Not measured yet. Add an INA219 on J14 during bring-up to log it.
 
 ## KiCad project

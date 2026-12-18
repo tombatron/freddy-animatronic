@@ -16,7 +16,7 @@ Everything plugs into the stock board with SM-style connectors (2.54mm pitch). V
 | --- | --- | --- | --- | --- |
 | Arm cable 1 | 2 | black, red | Shoulder motor | ~1.7–2 Ω (measured), reversing H-bridge. Same on both arms |
 | Arm cable 2 | 3 | right: white, black, black · left: black, white, white | Elbow servo module | Tap rows: 3 = GND, 4 = ~7V, 5 = serial signal. Same pin positions on both arms despite the colors: on the **left, black is the signal** and the far white is ground |
-| Arm cable 3 | 4 | red, black, yellow, white | Shoulder sensor | Red 3.3V, black GND, yellow position switch, white unknown (always 0V) |
+| Arm cable 3 | 4 | red, black, yellow, white | Two shoulder limit switches | Plain mechanical contacts, no electronics. **Home:** yellow–white, closed with the arm down. **Top:** red–black, closed with the arm fully up. The stock board grounded white and pulled yellow up (0V home, 3.45V raised); red read 3.3V |
 | Head cable 1 | 2 | yellow, white | Eye home switch | Yellow pulled up to 4.8V, white GND |
 | Head cable 2 | 2 | yellow, white | Eye LEDs | Switched on/off by the board; off at idle |
 | Head cable 3 | 2 | yellow, orange | Eye sweep motor | Yellow ~7V, orange switched to ground |
