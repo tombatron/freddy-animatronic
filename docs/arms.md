@@ -19,14 +19,16 @@ Each arm has a shoulder (plain DC motor plus a switch) and an elbow (a smart ser
 
 ![Right arm run](images/right_arm_run1.png)
 
-## Shoulder switch (cable 3)
+## Shoulder switches (cable 3)
 
-| Wire | Reading | Role |
+Two plain mechanical contacts (found with a meter during PCB bring-up, Dec 2026):
+
+| Switch | Wires | Closed when |
 | --- | --- | --- |
-| Red | steady 3.45V | Sensor supply (the board's 3.3V rail) |
-| Black | 0V | Ground |
-| Yellow | 0V at home; 3.45V once raised | Position switch |
-| White | always 0V | Unknown (unused, or a limit never reached) |
+| Home | yellow – white | arm down |
+| Top | red – black | arm fully up |
+
+What the stock board showed on them: red steady 3.45V, black 0V, yellow 0V at home and 3.45V once raised, white always 0V. So it grounded white and pulled yellow up (home switch), and pulled red up against black (the top switch, which a stock show never reaches).
 
 **Stock logic:** lift until yellow goes high, keep driving about 1.2 s more, hold, then lower until yellow goes low. After a power cut the arm re-homes.
 

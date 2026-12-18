@@ -2,13 +2,15 @@
 
 Reverse-engineering the control board of a Spirit Halloween Freddy Fazbear animatronic, so it can be replaced with an ESP32-S3 that runs custom reactions (and later, sound and AI).
 
+**Project site:** [tombatron.github.io/freddy-animatronic](https://tombatron.github.io/freddy-animatronic/), the whole story on one page.
+
 **Status (December 2026):** Phase 1 (listen and decode) is complete. Phase 2 (a custom, drop-in controller board) has hardware: the [rev A PCB](docs/phase2-pcb.md) is built and brought up ([checklist](docs/revA-bringup.md)), and runs the head, both shoulders, both elbows and the speaker from [`freddy_pcb_test`](firmware/freddy_pcb_test/). Rev B, with everything rev A taught folded in (including readable shoulder limit switches), is designed and ready to order for anyone who wants to build one. Next: show firmware on the PCB.
 
 | Part | What it is | Status |
 | --- | --- | --- |
-| Shoulders | Reversing DC motor (~2 Ω) + one position switch | Decoded, both arms |
-| Elbows | Smart serial servo module, 9600 baud, custom frames | Decoded **and controlled** by the ESP32 |
-| Eyes | Sweep motor (cam disc), home switch, LEDs | Decoded; LED and motor currents measured |
+| Shoulders | Reversing DC motor (~2 Ω) + home and top limit switches | Decoded and driven from the PCB, both arms |
+| Elbows | Smart serial servo module, 9600 baud, custom frames | Decoded and driven from the PCB |
+| Eyes | Sweep motor (cam disc), LEDs; the home switch broke and was replaced by an AS5600 angle sensor | Driven from the PCB, positioned by angle |
 | Trigger | 3.5mm jack, contact closure | Confirmed |
 | PIR motion sensor | 3-wire sensor | Measured: yellow = ~7V power, orange = signal (~1.3V on motion) |
 

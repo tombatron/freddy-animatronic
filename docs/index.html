@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freddy, Rewired</title>
+<meta name="description" content="Reverse-engineering a Spirit Halloween Freddy Fazbear animatronic and replacing its control board with an ESP32-S3 controller PCB.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f4ee; --bg2: #efeae0; --card: #ffffff; --ink: #1c1a17; --mute: #6a645b; --line: #e0d9cc;
+  --accent: #c2410c; --accent-soft: #fbe3d3; --ok: #15803d; --ok-soft: #dcf3e3; --warn: #a16207; --warn-soft: #fbf0cf;
+  --code: #f1ece2; --tile: rgba(0,0,0,.035);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121110; --bg2: #1a1816; --card: #1f1d1a; --ink: #eeeae3; --mute: #a39b8e; --line: #34302a;
+    --accent: #fb923c; --accent-soft: #3a2415; --ok: #4ade80; --ok-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810;
+    --code: #262320; --tile: rgba(255,255,255,.03);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121110; --bg2: #1a1816; --card: #1f1d1a; --ink: #eeeae3; --mute: #a39b8e; --line: #34302a;
+  --accent: #fb923c; --accent-soft: #3a2415; --ok: #4ade80; --ok-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810;
+  --code: #262320; --tile: rgba(255,255,255,.03);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Space Grotesk", system-ui, sans-serif; }
+a { color: var(--accent); text-underline-offset: 3px; }
+code, .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .88em; }
+code { background: var(--code); padding: .1em .35em; border-radius: 4px; }
+img { max-width: 100%; height: auto; display: block; }
+
+/* layout */
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+nav.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+nav.top .wrap { display: flex; align-items: center; gap: 18px; height: 54px; overflow-x: auto; white-space: nowrap; }
+nav.top .brand { font-weight: 700; color: var(--ink); text-decoration: none; margin-right: auto; }
+nav.top a.l { color: var(--mute); text-decoration: none; font-size: 15px; }
+nav.top a.l:hover { color: var(--ink); }
+section { padding: 72px 0 24px; }
+h1, h2, h3 { line-height: 1.15; letter-spacing: -.01em; }
+h2 { font-size: clamp(28px, 4vw, 38px); margin: 0 0 8px; }
+h3 { font-size: 20px; margin: 0 0 6px; }
+.kicker { font: 500 13px "IBM Plex Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+.lede { color: var(--mute); font-size: 19px; max-width: 720px; margin: 0 0 28px; }
+
+/* hero */
+.hero { padding: 64px 0 40px; background:
+  repeating-conic-gradient(var(--tile) 0 25%, transparent 0 50%) 0 0 / 48px 48px; border-bottom: 1px solid var(--line); }
+.hero .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
+.hero h1 { font-size: clamp(44px, 7vw, 78px); margin: 0 0 14px; letter-spacing: -.03em; }
+.hero h1 span { color: var(--accent); }
+.hero p { font-size: 19px; color: var(--mute); margin: 0 0 22px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
+.chip { font: 500 13px "IBM Plex Mono", monospace; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); }
+.chip.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); background: var(--ok-soft); }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn { display: inline-block; padding: 11px 18px; border-radius: 10px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); color: var(--ink); background: var(--card); }
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.frame { border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #cbcbe4; box-shadow: 0 20px 50px -25px rgba(0,0,0,.45); }
+
+/* timeline */
+.timeline { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; margin-top: 8px; }
+.step { position: relative; padding: 18px 14px 0 0; }
+.step::before { content: ""; position: absolute; top: 6px; left: 0; right: 0; height: 2px; background: var(--line); }
+.step .dot { position: absolute; top: 0; left: 0; width: 14px; height: 14px; border-radius: 50%; background: var(--ok); border: 3px solid var(--bg); box-shadow: 0 0 0 1px var(--ok); }
+.step.now .dot { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.step.later .dot { background: var(--bg); box-shadow: 0 0 0 1px var(--mute); }
+.step b { display: block; font-size: 15px; margin-top: 6px; }
+.step small { color: var(--mute); font-size: 13.5px; line-height: 1.4; display: block; }
+
+/* cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.card p { margin: 6px 0 0; color: var(--mute); font-size: 15.5px; }
+.card .tag { font: 500 12px "IBM Plex Mono", monospace; color: var(--mute); }
+.card .num { font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+.split > *, .hero .grid > * { min-width: 0; }
+.figure { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.figure + .cap, .cap { color: var(--mute); font-size: 14px; margin-top: 8px; }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; font-size: 15.5px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); background: var(--bg2); }
+tr:last-child td { border-bottom: 0; }
+.tablewrap { overflow-x: auto; border-radius: 12px; }
+
+/* elbow frame */
+.frame-bytes { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; margin: 20px 0 10px; }
+.byte { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 6px; text-align: center; }
+.byte .hex { font: 600 22px "IBM Plex Mono", monospace; }
+.byte .what { font-size: 12.5px; color: var(--mute); line-height: 1.3; margin-top: 4px; }
+.byte.hdr { border-color: var(--accent); }
+.byte.pos { background: var(--accent-soft); }
+.byte.time { background: var(--warn-soft); }
+.byte.sum { background: var(--ok-soft); }
+pre { background: var(--code); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; overflow-x: auto; font: 14.5px/1.55 "IBM Plex Mono", monospace; margin: 0; }
+
+/* lists */
+.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.checks li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 14px 46px; position: relative; }
+.checks li::before { content: attr(data-i); position: absolute; left: 14px; top: 13px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent); font: 600 12px/22px "IBM Plex Mono", monospace; text-align: center; }
+.checks li b { display: block; }
+.checks li span { color: var(--mute); font-size: 15.5px; }
+.callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 14px 18px; border-radius: 0 12px 12px 0; margin: 22px 0; }
+
+footer { border-top: 1px solid var(--line); margin-top: 72px; padding: 32px 0 48px; color: var(--mute); font-size: 15px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
+
+@media (max-width: 860px) {
+  .hero .grid, .split { grid-template-columns: 1fr; }
+  .timeline { grid-template-columns: 1fr 1fr; row-gap: 14px; }
+  .frame-bytes { grid-template-columns: repeat(3, 1fr); }
+  section { padding-top: 56px; }
+}
+</style>
+</head>
+<body>
+
+<nav class="top"><div class="wrap">
+  <a class="brand" href="#top">Freddy, Rewired</a>
+  <a class="l" href="#inside">Inside</a>
+  <a class="l" href="#elbow">Elbow protocol</a>
+  <a class="l" href="#head">The head</a>
+  <a class="l" href="#board">The board</a>
+  <a class="l" href="#bringup">Bring-up</a>
+  <a class="l" href="#build">Build one</a>
+  <a class="l" href="https://github.com/tombatron/freddy-animatronic">GitHub</a>
+</div></nav>
+
+<header class="hero" id="top">
+  <div class="wrap grid">
+    <div>
+      <div class="kicker">A Halloween reverse-engineering project</div>
+      <h1>Freddy, <span>rewired.</span></h1>
+      <p>A Spirit Halloween Freddy Fazbear animatronic runs one fixed 30-second show. This project listened to every wire, cracked the elbow servos' serial protocol, and replaced the stock control box with a custom ESP32-S3 board, so Freddy can do whatever we tell him to.</p>
+      <div class="chips">
+        <span class="chip ok">Phase 1: decoded</span>
+        <span class="chip ok">Rev A PCB: built &amp; working</span>
+        <span class="chip">Rev B: ready to order</span>
+        <span class="chip">Next: show firmware</span>
+      </div>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/tombatron/freddy-animatronic">View the repository</a>
+        <a class="btn" href="#build">Build your own</a>
+      </div>
+    </div>
+    <div class="frame"><img src="site/pcb_3d.jpg" alt="3D render of the Freddy controller PCB with its socketed modules" width="1200" height="874"></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="journey">
+  <div class="kicker">The journey</div>
+  <h2>From smoking control box to custom brain</h2>
+  <p class="lede">It started with a control box that smoked (a miswired head cable, as it turned out) and the question of what else this thing could do.</p>
+  <div class="timeline">
+    <div class="step"><span class="dot"></span><b>Listen</b><small>Tap every cable, log voltages, capture the stock show</small></div>
+    <div class="step"><span class="dot"></span><b>Decode</b><small>Elbow serial frames and checksum cracked</small></div>
+    <div class="step"><span class="dot"></span><b>Bench tests</b><small>Power under load, eye control, angle sensor</small></div>
+    <div class="step"><span class="dot"></span><b>PCB rev A</b><small>Designed in code, fabbed and assembled at JLCPCB</small></div>
+    <div class="step"><span class="dot"></span><b>Bring-up</b><small>Every subsystem driven from the new board</small></div>
+    <div class="step now"><span class="dot"></span><b>Show firmware</b><small>Custom reactions, sound, web control</small></div>
+  </div>
+</section>
+
+<section id="inside">
+  <div class="kicker">Phase 1</div>
+  <h2>What's inside Freddy</h2>
+  <p class="lede">The stock board (an SD03-122 with an FMD FT60E122 microcontroller) talks to the body over a handful of JST cables. Here's what each one turned out to be.</p>
+  <div class="cards">
+    <div class="card"><div class="tag">arms · cable 1</div><h3>Shoulders</h3><p>Plain reversing DC motors, about 2&nbsp;Ω. The stock lift deliberately puts only ~3&nbsp;V across the motor, which is why it sounds labored. The gearbox holds position with power off.</p></div>
+    <div class="card"><div class="tag">arms · cable 3</div><h3>Shoulder limit switches</h3><p>Two dry contacts per arm: <b>home</b> (yellow–white, closed with the arm down) and <b>top</b> (red–black, closed fully up). Found only during PCB bring-up.</p></div>
+    <div class="card"><div class="tag">arms · cable 2</div><h3>Elbows</h3><p>Smart serial servo modules on a one-way 9600-baud line, speaking a custom 9-byte frame. Decoded and driven directly from the ESP32.</p></div>
+    <div class="card"><div class="tag">head · 3 cables</div><h3>Eyes</h3><p>A one-direction motor turns a cam disc that sweeps the eyes side to side (~4.4&nbsp;s per sweep), plus LEDs (~2.8&nbsp;V, ~20&nbsp;mA) and a home switch.</p></div>
+    <div class="card"><div class="tag">inputs</div><h3>PIR &amp; trigger</h3><p>A 3-wire PIR whose output only reaches ~1.3&nbsp;V on motion (read with the ADC), and a 3.5&nbsp;mm trigger jack that's a simple contact closure.</p></div>
+    <div class="card"><div class="tag">power</div><h3>7.2 V, 4 A adapter</h3><p>Everything runs straight off it. A shoulder lift sags the rail to ~4.9&nbsp;V, which shaped the new board's power design.</p></div>
+  </div>
+  <div class="split" style="margin-top:28px">
+    <div><div class="figure" style="padding:0;overflow:hidden"><img src="images/stock_board_1.jpeg" alt="The stock SD03-122 control board with its hot-glued harness" ></div><div class="cap">The stock SD03-122 board, harness hot-glued in place.</div></div>
+    <div><div class="figure"><img src="images/right_arm_run1.png" alt="Voltage log of the right arm during a stock show" ></div><div class="cap">The right arm during a stock show, logged by an ESP32 through a tap board.</div></div>
+  </div>
+</section>
+
+<section id="elbow">
+  <div class="kicker">The fun part</div>
+  <h2>Cracking the elbow protocol</h2>
+  <p class="lede">Each elbow listens on a one-way serial line at 9600&nbsp;baud, 8N1. Every command is nine bytes. The stock board resends the active command about once a second as a keep-alive.</p>
+  <div class="frame-bytes">
+    <div class="byte hdr"><div class="hex">AB</div><div class="what">start</div></div>
+    <div class="byte"><div class="hex">01</div><div class="what">device ID</div></div>
+    <div class="byte"><div class="hex">09</div><div class="what">length</div></div>
+    <div class="byte"><div class="hex">41</div><div class="what">move</div></div>
+    <div class="byte pos"><div class="hex">06</div><div class="what">position lo</div></div>
+    <div class="byte pos"><div class="hex">FF</div><div class="what">position hi<br>(−250)</div></div>
+    <div class="byte time"><div class="hex">DC</div><div class="what">time lo</div></div>
+    <div class="byte time"><div class="hex">05</div><div class="what">time hi<br>(1500 ms)</div></div>
+    <div class="byte sum"><div class="hex">37</div><div class="what">checksum</div></div>
+  </div>
+  <div class="split">
+    <div>
+      <h3>The checksum</h3>
+      <p>No standard CRC fit. Single-bit differences between captured frames showed the checksum moving by exactly 5 per unit of position and 3 per unit of time: arithmetic, not a CRC. That led to a weighted byte sum:</p>
+      <pre>checksum = (0xAF + 9·b0 + 8·b1 + 7·b2 + 6·b3
+            + 5·b4 + 4·b5 + 3·b6 + 2·b7) &amp; 0xFF</pre>
+      <p>It matches all 19 captured frames and was proven on a position nobody had captured: −400 moved on the first try.</p>
+    </div>
+    <div><div class="figure"><img src="images/uart_decode_pulseview.jpg" alt="PulseView logic analyzer decoding an elbow frame" ></div><div class="cap">An elbow frame decoded in PulseView. Wrong checksums are silently ignored; a frame for the current position causes no movement.</div></div>
+  </div>
+</section>
+
+<section id="head">
+  <div class="kicker">Bench test</div>
+  <h2>Teaching the eyes to aim</h2>
+  <p class="lede">Stock, the eyes only ever sweep and stop at center. With a TB6612 driver they can run at any speed, in reverse, and stop anywhere. Aiming them needs to know where they are.</p>
+  <div class="cards">
+    <div class="card"><div class="num">1 → 0</div><h3>Home switch</h3><p>The leaf switch broke during testing. Timing alone drifted with every start and stop.</p></div>
+    <div class="card"><div class="num">AS5600</div><h3>Magnetic angle sensor</h3><p>A magnet on the eyeball's pivot and an AS5600 on nylon standoffs. Plugs into the board's Qwiic port; no PCB change.</p></div>
+    <div class="card"><div class="num">~68°</div><h3>Of eye travel</h3><p>One automatic sweep finds full left, full right and center, then five go-to positions brake early by the learned coast.</p></div>
+  </div>
+  <div class="callout">Lesson: the cam disc has heavy stiction. Below ~85% power nothing moves, then the eyes lurch and coast 3–4°. Fine control needs a different mechanism (a servo), which is written up as "Freddy 2.1" along with radar tracking.</div>
+</section>
+
+<section id="board">
+  <div class="kicker">Phase 2</div>
+  <h2>The controller board</h2>
+  <p class="lede">A 100 × 100 mm two-layer carrier for off-the-shelf modules on sockets, so a dead part is a 30-second swap. It drops in where the stock box was: Freddy's own plugs mate with short pigtails soldered to the board.</p>
+  <div class="split">
+    <div class="frame"><img src="site/pcb_top.jpg" alt="Top view of the rev B controller PCB"  width="1000" height="1000"></div>
+    <div>
+      <div class="tablewrap"><table>
+        <tr><th>Job</th><th>Module</th></tr>
+        <tr><td>Brain</td><td>ESP32-S3 DevKitC-1 (N16R8)</td></tr>
+        <tr><td>Shoulders</td><td>2× Pololu DRV8874, with current sense</td></tr>
+        <tr><td>Eye motor + LEDs</td><td>TB6612 breakout</td></tr>
+        <tr><td>Logic power</td><td>Pololu S7V7F5 buck-boost (rides through the 4.9 V sag)</td></tr>
+        <tr><td>Audio power</td><td>MP1584 buck, its own rail so the amp can't upset WiFi</td></tr>
+        <tr><td>Speaker</td><td>MAX98357A I2S class-D amp</td></tr>
+        <tr><td>Elbows</td><td>Two UART TX lines</td></tr>
+        <tr><td>Expansion</td><td>Qwiic port (AS5600 eye sensor), mic header</td></tr>
+      </table></div>
+      <p class="cap">Protection: 5&nbsp;A fuse, reverse-polarity P-FET, TVS, and a 1&nbsp;kΩ series resistor on every external input.</p>
+    </div>
+  </div>
+  <h3 style="margin-top:32px">Designed in code</h3>
+  <p>The whole board comes from one Python file, <a href="https://github.com/tombatron/freddy-animatronic/blob/main/tools/kicad/design.py"><code>design.py</code></a>: parts, nets and placement. Scripts generate the KiCad schematic and board, Freerouting routes it, and the gerbers, BOM, renders, 3D-printable enclosure and the firmware's pin header all fall out of the same source, so the firmware and the board can't drift apart.</p>
+  <div class="split" style="margin-top:20px">
+    <div class="tablewrap"><table>
+      <tr><th></th><th>Rev A</th><th>Rev B</th></tr>
+      <tr><td>Status</td><td>Built, working</td><td>Ready to order, unbuilt</td></tr>
+      <tr><td>TB6612</td><td>Mounts chip-down (footprint mirrored)</td><td>Chip-up, fixed</td></tr>
+      <tr><td>Silkscreen</td><td>Pin 1 marks</td><td>Every module pin named; per-arm wire colors</td></tr>
+      <tr><td>Shoulder switches</td><td>Can't be read</td><td>Home and top, both arms</td></tr>
+    </table></div>
+    <div><div class="figure" style="background:var(--card)"><img src="site/enclosure_fit_open.png" alt="Render of the board in its 3D-printed enclosure" ></div><div class="cap">Generated enclosure. The board is clamped between the base standoffs and lid posts by four M3×20 screws.</div></div>
+  </div>
+</section>
+
+<section id="bringup">
+  <div class="kicker">Rev A bring-up</div>
+  <h2>What bringing up the board taught us</h2>
+  <p class="lede">Rev A came back from JLCPCB with the SMD parts placed. Everything works now, and none of the faults were in the copper. They were all connections, which is exactly why the build docs now test every trace before soldering and every pigtail after.</p>
+  <ul class="checks">
+    <li data-i="1"><b>The left elbow's black wire is its signal, not ground.</b><span>Both elbows use the same pin positions, but the colors are swapped between arms. The tell: the signal line sat at ~1&nbsp;V because the unpowered elbow found "ground" through its own input.</span></li>
+    <li data-i="2"><b>One socket joint looked perfect and wasn't.</b><span>The left driver's VIN pin beeped from pin to pad, but the pad never reached the motor rail. Re-making that one joint brought the shoulder to life.</span></li>
+    <li data-i="3"><b>A single stray wire strand</b><span>bridged two pigtail pads and put 7.2&nbsp;V on an elbow's signal line. Tin and trim every wire, and check neighbouring pads after each pigtail.</span></li>
+    <li data-i="4"><b>The "shoulder sensor" was two switches.</b><span>The stock board grounded one side and pulled the other up. Rev A treated it as a powered sensor, so it can't read them; rev B wires them properly.</span></li>
+    <li data-i="5"><b>A 75% duty pulse "tripped" at 2.7&nbsp;A.</b><span>Not a fault: that's a 2&nbsp;Ω motor starting. The stock board lifts at about 43%.</span></li>
+  </ul>
+</section>
+
+<section id="build">
+  <div class="kicker">Make one</div>
+  <h2>Build your own</h2>
+  <p class="lede">Everything needed is in the repository. Rev B folds in all of rev A's lessons.</p>
+  <ul class="checks">
+    <li data-i="1"><b>Order the board</b><span>Upload the <a href="https://github.com/tombatron/freddy-animatronic/raw/main/hardware/controller/fab/freddy-controller-revB-gerbers.zip">rev B gerbers</a>, <a href="https://github.com/tombatron/freddy-animatronic/blob/main/hardware/controller/fab/jlc_bom.csv">BOM</a> and <a href="https://github.com/tombatron/freddy-animatronic/blob/main/hardware/controller/fab/jlc_cpl.csv">CPL</a> to JLCPCB with assembly. The modules and through-hole parts are in the <a href="https://github.com/tombatron/freddy-animatronic/blob/main/hardware/controller/bom.csv">full BOM</a>.</span></li>
+    <li data-i="2"><b>Test the bare board</b><span>Thirty minutes with a meter proves every trace before a joint is made: <a href="https://github.com/tombatron/freddy-animatronic/blob/main/docs/revA-board-pretest.md">pre-solder test</a>.</span></li>
+    <li data-i="3"><b>Assemble one step at a time</b><span>Sockets and power first, then modules one at a time, then pigtails one at a time, testing as you go: <a href="https://github.com/tombatron/freddy-animatronic/blob/main/docs/revA-bringup.md">bring-up checklist</a>.</span></li>
+    <li data-i="4"><b>Map every pigtail</b><span>Mate each pigtail with Freddy's plug and map the wires with a meter. Don't trust colors. See the <a href="https://github.com/tombatron/freddy-animatronic/blob/main/docs/hardware-map.md">hardware map</a>.</span></li>
+    <li data-i="5"><b>Flash the test page</b><span><a href="https://github.com/tombatron/freddy-animatronic/tree/main/firmware/freddy_pcb_test"><code>freddy_pcb_test</code></a> drives every subsystem from a web page at <code>freddy.local</code>, one button at a time.</span></li>
+  </ul>
+</section>
+
+<section id="firmware">
+  <div class="kicker">Software</div>
+  <h2>The sketches</h2>
+  <p class="lede">Arduino sketches for the ESP32-S3, from the first wire-tapping loggers to the board's test page.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Sketch</th><th>What it does</th></tr>
+    <tr><td><code>freddy_pcb_test</code></td><td>Brings up the controller PCB from a web page: live rail voltage, motor currents, switches, sensors; buttons for every output.</td></tr>
+    <tr><td><code>freddy_head_web</code></td><td>Aims the eyes from the AS5600: one-sweep calibration and five go-to positions, with a live head diagram.</td></tr>
+    <tr><td><code>freddy_web</code></td><td>The power test with a live dashboard over a WebSocket; the start of the final firmware.</td></tr>
+    <tr><td><code>freddy_elbow_controller</code></td><td>Jogs an elbow from the keyboard; calibration and checksum hunts.</td></tr>
+    <tr><td><code>freddy_sniffer</code></td><td>Decodes every frame the stock board sends an elbow.</td></tr>
+    <tr><td><code>freddy_logger</code> · <code>freddy_head_monitor</code></td><td>Log the stock board's outputs as voltages, at 100–200&nbsp;Hz.</td></tr>
+  </table></div>
+  <p class="cap">Full list in the <a href="https://github.com/tombatron/freddy-animatronic/blob/main/firmware/README.md">firmware README</a>.</p>
+</section>
+
+<section id="lessons">
+  <div class="kicker">Hard-won</div>
+  <h2>Habits that saved the day</h2>
+  <div class="cards">
+    <div class="card"><h3>Measure before connecting</h3><p>Meter every line before anything else touches it, and never connect a wire straight to a GPIO.</p></div>
+    <div class="card"><h3>Common ground first</h3><p>Wildly swinging readings on every channel almost always mean the ESP32 and Freddy don't share a ground.</p></div>
+    <div class="card"><h3>Colors lie</h3><p>Two cables can use different colors for the same pins. Verify by measuring, every time.</p></div>
+    <div class="card"><h3>Check the chip's orientation</h3><p>An ESP32 that gets hot on 3.3&nbsp;V alone was a driver chip plugged in backwards.</p></div>
+  </div>
+  <p class="cap">More in <a href="https://github.com/tombatron/freddy-animatronic/blob/main/docs/troubleshooting.md">troubleshooting</a>.</p>
+</section>
+
+<section id="next">
+  <div class="kicker">What's next</div>
+  <h2>Where Freddy goes from here</h2>
+  <div class="cards">
+    <div class="card"><h3>Show firmware</h3><p>The stock routine rebuilt on the PCB, then custom reactions, sound through the speaker, and a live web control page.</p></div>
+    <div class="card"><h3>Freddy 2.1</h3><p>Servo-driven eyes for real aiming, and a 24&nbsp;GHz radar (HLK-LD2450) so he can track people across a room.</p></div>
+    <div class="card"><h3>Smarter shoulders</h3><p>Current sense for stalls today; with rev B, real end-of-travel from both limit switches.</p></div>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <span>Freddy, Rewired: a hobby project. Not affiliated with Spirit Halloween or the makers of Five Nights at Freddy's.</span>
+  <a href="https://github.com/tombatron/freddy-animatronic">github.com/tombatron/freddy-animatronic</a>
+</div></footer>
+
+</body>
+</html>
