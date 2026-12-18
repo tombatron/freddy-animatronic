@@ -39,7 +39,7 @@
 #define AP_PASS "fazbear1987"
 #endif
 
-#define FW_VERSION "1.0.3"
+#define FW_VERSION "1.0.4"
 const char *FW_BUILD = __DATE__ " " __TIME__;
 
 const float DIV = 69.0f / 22.0f;           // VMON divider 47k / 22k
@@ -59,6 +59,7 @@ const int ELBOW_MIN = -700, ELBOW_MAX[2] = {350, 550};
 uint32_t lastElbow = 0;
 int ledPct = 0;
 uint32_t toneUntil = 0;
+bool swPullup = false;                     // test: internal pull-ups on the shoulder switch inputs
 int toneVol = 20;                          // % of full scale (20% is about 0.1 W into the speaker)
 String msg = "ready";
 String i2cFound = "not scanned";
@@ -181,6 +182,7 @@ input{width:70px;font:inherit;padding:6px;border-radius:6px;border:1px solid var
 <div class="row"><span class="lbl">Duty</span><input id="sd" value="30"> % <span class="lbl"></span><input id="sm" value="300"> ms (max 1500)</div>
 <div class="row"><span class="lbl">Right (J3)</span><button onclick="c('shr',1)">OUT1+</button><button onclick="c('shr',-1)">OUT2+</button></div>
 <div class="row"><span class="lbl">Left (J6)</span><button onclick="c('shl',1)">OUT1+</button><button onclick="c('shl',-1)">OUT2+</button></div>
+<div class="row"><span class="lbl">Switches</span><button onclick="c('pu')">Toggle pull-ups</button><span class="k">test: for open-collector sensors</span></div>
 <h2>Elbows</h2>
 <div class="row"><span class="lbl">Right (J4)</span><button onclick="c('elb',0,'home')">Home</button><button onclick="c('elb',0,'dn')">&minus;50</button><button onclick="c('elb',0,'up')">+50</button><button onclick="c('elb',0,'mid')">0</button></div>
 <div class="row"><span class="lbl">Left (J7)</span><button onclick="c('elb',1,'home')">Home</button><button onclick="c('elb',1,'dn')">&minus;50</button><button onclick="c('elb',1,'up')">+50</button><button onclick="c('elb',1,'mid')">0</button></div>
@@ -211,6 +213,12 @@ void handleCmd() {
     else if (y == "mid") elbowGo(w, 0);
     else if (y == "up") elbowGo(w, elbowPos[w] + 50);
     else if (y == "dn") elbowGo(w, elbowPos[w] - 50);
+  }
+  else if (a == "pu") {
+    swPullup = !swPullup;
+    pinMode(PIN_SW_SH_R, swPullup ? INPUT_PULLUP : INPUT);
+    pinMode(PIN_SW_SH_L, swPullup ? INPUT_PULLUP : INPUT);
+    say(swPullup ? "switch pull-ups ON (an unplugged switch now reads ON)" : "switch pull-ups off");
   }
   else if (a == "tone") { toneVol = constrain(x, 1, 100); toneUntil = millis() + 1000; say(String("test tone 440 Hz, 1 s at ") + toneVol + "%"); }
   server.send(200, "text/plain", msg);
