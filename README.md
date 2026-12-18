@@ -2,7 +2,7 @@
 
 Reverse-engineering the control board of a Spirit Halloween Freddy Fazbear animatronic, so it can be replaced with an ESP32-S3 that runs custom reactions (and later, sound and AI).
 
-**Status (November 2026):** Phase 1 (listen and decode) is complete. Every motor, sensor and protocol is understood, and the ESP32 already drives both elbows directly. Phase 2 (a custom, drop-in controller board) is under way: the [rev A PCB](docs/phase2-pcb.md) (with a speaker amp) is laid out in KiCad, routed and ready to order, with a 3D-printable enclosure. Modules are in hand, and two bench tests are ready to run: the [power test](docs/phase2-power-test.md) and the [head test](docs/head-bench-test.md).
+**Status (December 2026):** Phase 1 (listen and decode) is complete. Phase 2 (a custom, drop-in controller board) has hardware: the [rev A PCB](docs/phase2-pcb.md) is built and brought up ([checklist](docs/revA-bringup.md)), and runs the head, both shoulders, both elbows and the speaker from [`freddy_pcb_test`](firmware/freddy_pcb_test/). Rev B, with everything rev A taught folded in (including readable shoulder limit switches), is designed and ready to order for anyone who wants to build one. Next: show firmware on the PCB.
 
 | Part | What it is | Status |
 | --- | --- | --- |
@@ -44,7 +44,8 @@ In Phase 2 the stock board is removed and an ESP32-S3 controller plugs into the 
 | [docs/phase2-plan.md](docs/phase2-plan.md) | Requirements and parts for the custom controller |
 | [docs/head-bench-test.md](docs/head-bench-test.md) | Head bench test: what else can the eyes do (speed, reverse, aim, glances, LED effects)? |
 | [docs/phase2-power-test.md](docs/phase2-power-test.md) | Breadboard power test: does the 5V rail survive a shoulder lift? |
-| [docs/phase2-pcb.md](docs/phase2-pcb.md) | Controller PCB rev A: KiCad project, GPIO map, connectors, power budget, ordering, enclosure |
+| [docs/phase2-pcb.md](docs/phase2-pcb.md) | Controller PCB (rev A built, rev B ready): KiCad project, GPIO map, connectors, bring-up results, ordering, enclosure |
+| [docs/revA-bringup.md](docs/revA-bringup.md) · [docs/revA-board-pretest.md](docs/revA-board-pretest.md) | Bring-up checklist, and a trace-by-trace test of a bare board before soldering |
 | [docs/future-improvements.md](docs/future-improvements.md) | Later upgrades: eye angle sensor (AS5600 on the eye pivot), stock-compatible eye switch replacement, servo-driven eyes + radar tracking |
 | [hardware/controller/](hardware/controller/) | KiCad project, fab files for JLCPCB, renders, enclosure, BOM, net list |
 | [schematics/](schematics/) | Phase 1 SVG schematics (`tools/make_schematics.py`) and the controller schematic exported from KiCad |

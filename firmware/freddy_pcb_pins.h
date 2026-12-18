@@ -4,6 +4,7 @@
 
 const int PIN_VMON         = 1;
 const int PIN_CS_R         = 2;
+const int PIN_SW_TOP_L     = 3;
 const int PIN_CS_L         = 4;
 const int PIN_SW_SH_R      = 5;
 const int PIN_SW_SH_L      = 6;
@@ -25,5 +26,6 @@ const int PIN_SH_R_IN2     = 39;
 const int PIN_I2S_BCLK     = 40;
 const int PIN_I2C_SDA      = 41;
 const int PIN_I2C_SCL      = 42;
+const int PIN_SW_TOP_R     = 43;
 const int PIN_I2S_DOUT     = 47;
 const int PIN_STATUS_LED   = 48;   // onboard WS2812 (the core already defines PIN_RGB_LED)

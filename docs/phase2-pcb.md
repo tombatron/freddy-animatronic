@@ -1,8 +1,8 @@
-# Phase 2: controller PCB (rev B in progress)
+# Phase 2: controller PCB (rev A built, rev B ready)
 
 A carrier board that replaces the stock SD03-122. The ESP32-S3 and the power and driver parts are off-the-shelf modules on headers, so rev A is easy to hand-solder, debug and rework. A later revision can put the parts directly on the board once the design has proven itself.
 
-**Status:** **Rev A is ordered** (JLCPCB with assembly, Nov 2026). Its fab files are frozen in [`hardware/controller/revA/`](../hardware/controller/revA/) and its full design is commit `fc6a893` (`git tag controller-revA fc6a893` to mark it locally). **Rev B is in progress** in the main files: it fixes the TB6612 footprint and puts every module pin name on the silkscreen (see [Rev A assembly notes](#rev-a-assembly-notes)). Don't order rev B yet; it should collect whatever bring-up of rev A turns up.
+**Status:** **Rev A is ordered** (JLCPCB with assembly, Nov 2026). Its fab files are frozen in [`hardware/controller/revA/`](../hardware/controller/revA/) and its full design is commit `fc6a893` (`git tag controller-revA fc6a893` to mark it locally). Rev A was brought up in Dec 2026 and works, with the faults listed in [rev A bring-up results](#rev-a-bring-up-results-board-1-dec-2026). **Rev B** is in the main files and folds in everything rev A taught: the TB6612 footprint fixed for the chip-up clone, every module pin name on the silkscreen, both shoulder limit switches readable (cable 3 turned out to be two dry contacts), and each arm's elbow wire colors printed by its pads. Rev B hasn't been built; it's here for anyone who wants to.
 
 The KiCad project has the schematic, a 100×100 mm two-layer layout (fully routed, DRC clean), fab files for JLCPCB and a 3D-printable enclosure. Everything is generated from one file, [`tools/kicad/design.py`](../tools/kicad/design.py) (parts, nets, placement), so a change there flows into the schematic, the board and the enclosure. See [KiCad project](#kicad-project) below for how to open, regenerate and order it.
 
@@ -71,8 +71,9 @@ flowchart LR
 | 1 | VMON | Supply voltage, 47k/22k divider (ADC1) |
 | 2 | CS_R | Right shoulder current (ADC1) |
 | 4 | CS_L | Left shoulder current (ADC1) |
-| 5 | SW_SH_R | Right shoulder switch |
-| 6 | SW_SH_L | Left shoulder switch |
+| 3 | SW_TOP_L | Left shoulder top switch, red–black (rev B; 10k pull-up, LOW = fully up) |
+| 5 | SW_SH_R | Right shoulder home switch, yellow–white (rev B: 10k pull-up, LOW = arm down; rev A: 100k pull-down, unreadable) |
+| 6 | SW_SH_L | Left shoulder home switch (as GPIO5) |
 | 7 | SW_EYE | Eye home switch (10k pull-up) |
 | 8 | TRIG | Trigger jack (10k pull-up) |
 | 9 | PIR | PIR output, read as analog (ADC1), ~1.3V = motion |
@@ -86,12 +87,13 @@ flowchart LR
 | 38, 39 | SH_R_IN1/2 | Right shoulder DRV8874 (PWM) |
 | 40 | I2S_BCLK | I2S bit clock |
 | 41, 42 | I2C_SDA/SCL | Qwiic header |
+| 43 | SW_TOP_R | Right shoulder top switch (rev B; 10k pull-up, LOW = fully up) |
 | 47 | I2S_DOUT | Amp data |
 | 48 | — | Onboard RGB LED (status) |
 
 **Changed during layout:** the eye pins moved to 11/12/15/16 (left header, next to the TB6612), the right shoulder to 38/39 and I2C to 41/42 (right header, next to the right driver and the Qwiic port). Every signal now leaves the ESP32 on the side it's going to, which is what let the board route cleanly. The bench sketches (`freddy_power_test`, `freddy_web`, `freddy_head_test`) still use the breadboard pins; the PCB firmware uses this table.
 
-Avoided: strapping pins 0, 3, 45, 46; USB 19, 20; octal PSRAM 35–37; UART0 43, 44 (kept for the serial console). No clean GPIOs are left. GPIO 3, 45 and 46 can still drive outputs (with care at boot), and the Qwiic header is the main expansion port.
+Avoided: strapping pins 0, 45, 46; USB 19, 20; octal PSRAM 35–37; GPIO44 (UART0 RX, driven by the dev board's USB-UART chip). Rev B uses **GPIO3** (a strapping pin only if the JTAG eFuse is burned, which it isn't by default) and **GPIO43** (UART0 TX: the boot ROM prints a few lines there, harmless through the 1k) as inputs for the top switches; the serial console is the native USB port anyway. No GPIOs are left; the Qwiic header is the expansion port.
 
 ## Connectors
 
@@ -102,7 +104,7 @@ Avoided: strapping pins 0, 3, 45, 46; USB 19, 20; octal PSRAM 35–37; UART0 43,
 | J1 | Adapter | Through-hole 5.5×2.1mm barrel jack, center + (matches the current 7.2V adapter), rated 5A+. The J2 screw terminal was dropped in layout: there wasn't room beside the fuse, and a battery or bigger brick can use a barrel pigtail |
 | J3 / J6 | Right / left shoulder motor (cable 1) | 1 OUT1, 2 OUT2 |
 | J4 / J7 | Right / left elbow (cable 2) | 1 GND, 2 VMOT, 3 signal. **Colors differ by arm:** right = far black GND, middle black 7V, white signal; **left = far white GND, middle white 7V, black signal** (black is *not* ground on the left) |
-| J5 / J8 | Right / left shoulder switch (cable 3) | 1 +3V3 through 220Ω (R22/R23, red), 2 GND (black), 3 switch (yellow), 4 white (test point only) |
+| J5 / J8 | Right / left shoulder switches (cable 3) | Two dry contacts. Rev B: 1 top switch (red, R23/R22 1k to GPIO43/3), 2 GND (black), 3 home switch (yellow, R8/R9 1k to GPIO5/6), 4 GND (white). Rev A: 1 +3V3 through 220Ω, 4 not connected (see bring-up results) |
 | J9 | Eye home switch (head cable 1) | 1 switch (yellow), 2 GND (white). Unused now the switch is broken; see J14 |
 | J10 | Eye LEDs (head cable 2) | 1 LED + (yellow), 2 LED − (white) |
 | J11 | Eye motor (head cable 3) | 1 motor (yellow), 2 motor (orange) |
@@ -156,9 +158,7 @@ Working: power input and protection, both regulators, ESP32, I2C + AS5600, TB661
 - **Stray strand across J7 pads 2-3** put 7.2V on the elbow signal line. Tin and trim pigtail wires; check neighbouring pads after each pigtail ([pre-solder test](revA-board-pretest.md), section 7).
 - **Shoulder switches (J5, J8) can't be read on rev A.** Cable 3 is two mechanical switches, not a powered sensor: home = yellow–white (closed with the arm down), top = red–black (closed fully up). Rev A powers red through 220Ω and leaves white unconnected, so the home switch has no source and the top switch just shorts pad 1 to GND (harmless, ~15 mA). Rev A runs the shoulders without them: timed moves, current sense for stalls. (A pad 1 to pad 4 jumper would make yellow read HIGH at home, if ever wanted.)
 
-For rev B:
-- Print the per-arm wire colors on the J4/J7 silkscreen.
-- Shoulder switches (J5/J8): white to GND, yellow to its GPIO with a 10k pull-up (home: LOW at home); black to GND, red to a second GPIO with a 10k pull-up (top: LOW fully up). Drop R22/R23. Needs two more GPIOs for the top switches.
+Folded into rev B: the per-arm elbow colors on the J4/J7 silkscreen, and the shoulder switches rewired (white and black to GND; yellow and red each to a GPIO through 1k with a 10k pull-up; R22/R23 become the top-switch series resistors).
 
 ## Open questions
 

@@ -483,7 +483,7 @@
 			(pin passive line
 				(at 10.16 24.13 180)
 				(length 2.54)
-				(name "TX"
+				(name "IO43"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -501,7 +501,7 @@
 			(pin passive line
 				(at 10.16 21.59 180)
 				(length 2.54)
-				(name "RX"
+				(name "IO44"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2757,7 +2757,7 @@
 			(pin passive line
 				(at 7.62 3.81 180)
 				(length 2.54)
-				(name "3V3"
+				(name "TOP"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2793,7 +2793,7 @@
 			(pin passive line
 				(at 7.62 -1.27 180)
 				(length 2.54)
-				(name "SW"
+				(name "HOME"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2811,7 +2811,7 @@
 			(pin passive line
 				(at 7.62 -3.81 180)
 				(length 2.54)
-				(name "NC"
+				(name "GND"
 					(effects
 						(font
 							(size 1.27 1.27)

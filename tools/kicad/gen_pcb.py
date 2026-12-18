@@ -119,8 +119,8 @@ def keepout(board, x0, y0, x1, y1, name, pads=False):
 # Freddy's wire colours per pad group (pin 1 first), for the silkscreen
 WIRE_LABELS = {
     "J6": ["OUT1 blk", "OUT2 red"], "J3": ["OUT1 blk", "OUT2 red"],
-    "J7": ["GND", "7V", "SIG"], "J4": ["GND", "7V", "SIG"],
-    "J8": ["red 3V3", "blk GND", "yel SW", "wht NC"], "J5": ["red 3V3", "blk GND", "yel SW", "wht NC"],
+    "J7": ["wht GND", "wht 7V", "blk SIG"], "J4": ["blk GND", "blk 7V", "wht SIG"],
+    "J8": ["red TOP", "blk GND", "yel HOME", "wht GND"], "J5": ["red TOP", "blk GND", "yel HOME", "wht GND"],
     "J9": ["yel", "wht"], "J10": ["yel+", "wht-"], "J11": ["yel", "org"], "J15": ["+", "-"],
     "J13": ["yel 7V", "org SIG", "blk GND"],
 }

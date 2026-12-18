@@ -13,12 +13,13 @@ OFFSET = (50.0, 50.0)          # where the board's top-left sits on the KiCad pa
 # ---------------------------------------------------------------- pin tables
 ESP_LEFT = ["3V3", "3V3", "RST", "IO4", "IO5", "IO6", "IO7", "IO15", "IO16", "IO17", "IO18",
             "IO8", "IO3", "IO46", "IO9", "IO10", "IO11", "IO12", "IO13", "IO14", "5V", "GND"]
-ESP_RIGHT = ["GND", "TX", "RX", "IO1", "IO2", "IO42", "IO41", "IO40", "IO39", "IO38", "IO37",
+ESP_RIGHT = ["GND", "IO43", "IO44", "IO1", "IO2", "IO42", "IO41", "IO40", "IO39", "IO38", "IO37",
              "IO36", "IO35", "IO0", "IO45", "IO48", "IO47", "IO21", "IO20", "IO19", "GND", "GND"]
 ESP_NETS = {
     "3V3": "+3V3", "5V": "+5V_LOGIC", "GND": "GND",
     "IO1": "VMON", "IO2": "CS_R", "IO4": "CS_L",
     "IO5": "SW_SH_R", "IO6": "SW_SH_L", "IO7": "SW_EYE", "IO8": "TRIG", "IO9": "PIR",
+    "IO3": "SW_TOP_L", "IO43": "SW_TOP_R",   # rev B: shoulder top switches (GPIO44 is driven by the USB-UART chip)
     "IO10": "I2S_DIN", "IO11": "EYE_M1", "IO12": "EYE_M2", "IO13": "SH_L_IN1", "IO14": "SH_L_IN2",
     "IO15": "EYE_L1", "IO16": "EYE_L2", "IO17": "ELBOW_R_TX", "IO18": "ELBOW_L_TX",
     "IO21": "I2S_WS", "IO38": "SH_R_IN1", "IO39": "SH_R_IN2", "IO40": "I2S_BCLK",
@@ -163,10 +164,11 @@ def pig(ref, label, nets, x, y, rot, names):
 # left arm (exit left), right arm (exit right, pin 1 at the bottom of each group)
 pig("J6", "L SHOULDER", ["SH_L_OUT1", "SH_L_OUT2"], 8.0, 38.0, 0, ["OUT1", "OUT2"])
 pig("J7", "L ELBOW", ["GND", "VMOT", "ELBOW_L_SIG"], 8.0, 49.5, 0, ["GND", "7V", "SIG"])
-pig("J8", "L SWITCH", ["SW_L_PWR", "GND", "SW_SH_L_EXT", None], 8.0, 62.5, 0, ["3V3", "GND", "SW", "NC"])
+# cable 3 is two dry contacts: top = red-black (closed fully up), home = yellow-white (closed at rest)
+pig("J8", "L SWITCH", ["SW_TOP_L_EXT", "GND", "SW_SH_L_EXT", "GND"], 8.0, 62.5, 0, ["TOP", "GND", "HOME", "GND"])
 pig("J3", "R SHOULDER", ["SH_R_OUT1", "SH_R_OUT2"], 92.0, 40.54, 180, ["OUT1", "OUT2"])
 pig("J4", "R ELBOW", ["GND", "VMOT", "ELBOW_R_SIG"], 92.0, 54.58, 180, ["GND", "7V", "SIG"])
-pig("J5", "R SWITCH", ["SW_R_PWR", "GND", "SW_SH_R_EXT", None], 92.0, 70.12, 180, ["3V3", "GND", "SW", "NC"])
+pig("J5", "R SWITCH", ["SW_TOP_R_EXT", "GND", "SW_SH_R_EXT", "GND"], 92.0, 70.12, 180, ["TOP", "GND", "HOME", "GND"])
 # head (exit up, pin 1 at the right of each pair)
 pig("J9", "EYE SW", ["SW_EYE_EXT", "GND"], 31.27, 9.0, 270, ["SW", "GND"])
 pig("J10", "EYE LED", ["EYE_LED_A", "EYE_LED_B"], 42.27, 9.0, 270, ["+", "-"])
@@ -188,12 +190,19 @@ part("J16", "MIC", "Connector_PinSocket_2.54mm:PinSocket_1x06_P2.54mm_Vertical",
       ("5", "SCK", "I2S_BCLK"), ("6", "SD", "I2S_DIN")], 67.6, 81.6, 90, mpn="1x6 female header (INMP441, later)")
 
 # --- inputs and protection (most sit under the ESP32, between its header rows)
+# shoulder switches: dry contacts to GND, so 10k pull-ups (LOW = closed)
 ex, ey = esp_pin_xy("IO5")
 R("R8", "1k", "SW_SH_R_EXT", "SW_SH_R", 42.0, ey, 0)
-R("R13", "100k", "SW_SH_R", "GND", 46.5, ey, 0)
+R("R13", "10k", "SW_SH_R", "+3V3", 46.5, ey, 0)
 ex, ey = esp_pin_xy("IO6")
 R("R9", "1k", "SW_SH_L_EXT", "SW_SH_L", 42.0, ey, 0)
-R("R14", "100k", "SW_SH_L", "GND", 46.5, ey, 0)
+R("R14", "10k", "SW_SH_L", "+3V3", 46.5, ey, 0)
+ex, ey = esp_pin_xy("IO3")
+R("R22", "1k", "SW_TOP_L_EXT", "SW_TOP_L", 42.0, ey, 0)
+R("R27", "10k", "SW_TOP_L", "+3V3", 46.5, ey, 0)
+ex, ey = esp_pin_xy("IO43")
+R("R23", "1k", "SW_TOP_R_EXT", "SW_TOP_R", 58.0, ey, 0)
+R("R28", "10k", "SW_TOP_R", "+3V3", 53.5, ey, 0)
 ex, ey = esp_pin_xy("IO7")
 R("R10", "1k", "SW_EYE_EXT", "SW_EYE", 42.0, ey, 0)
 R("R15", "10k", "SW_EYE", "+3V3", 46.5, ey, 0)
@@ -237,9 +246,6 @@ C("C10", "100nF", "VMOT", "GND", 75.0, 70.0, 0)
 R("R20", "10k", "FAULT_L", "+3V3", 25.0, 54.0, 0)
 R("R24", "DNP", "VREF_L", "GND", 25.0, 51.0, 0, dnp=True)
 C("C9", "100nF", "VMOT", "GND", 25.0, 42.0, 0)
-# switch supplies (3V3 through 220R, near each arm)
-R("R22", "220", "+3V3", "SW_L_PWR", 12.6, 75.6, 90)
-R("R23", "220", "+3V3", "SW_R_PWR", 87.6, 76.0, 90)
 
 # --- under the TB6612
 part("R3", "220", "Resistor_SMD:R_1206_3216Metric", "Device:R", two("EYE_LED_RAW", "EYE_LED_A"), 22.0, 27.5, 0)

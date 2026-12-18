@@ -12,7 +12,8 @@
   one Freddy cable at a time, with the adapter unplugged while you do.
 
   What it does (nothing moves until you press a button):
-    Live:   VMOT, shoulder currents, shoulder/eye switches, trigger, PIR, AS5600 angle
+    Live:   VMOT, shoulder currents, shoulder home/top switches (raw H/L), eye switch, trigger, PIR, AS5600 angle
+            Rev B switches read L when closed. Rev A can't read them (docs/phase2-pcb.md).
     I2C:    scan the Qwiic port (AS5600 = 0x36)
     Head:   eye LEDs on/off/dim, eye motor forward pulse
     Arms:   shoulder pulses (duty %, ms; capped at 1.5 s, trips at 2.5 A),
@@ -39,7 +40,7 @@
 #define AP_PASS "fazbear1987"
 #endif
 
-#define FW_VERSION "1.0.4"
+#define FW_VERSION "1.1.0"
 const char *FW_BUILD = __DATE__ " " __TIME__;
 
 const float DIV = 69.0f / 22.0f;           // VMON divider 47k / 22k
@@ -193,7 +194,7 @@ function c(a,x='',y=''){fetch(`/c?a=${a}&x=${x}&y=${y}&d=${v('sd')}&m=${v('sm')}
 function card(k,val,s=''){return `<div class="c"><div class="k">${k}</div><div class="v">${val}</div><div class="k">${s}</div></div>`}
 async function poll(){try{const j=await (await fetch('/s')).json();$('ver').textContent='v'+j.ver;$('msg').textContent=j.msg;$('i2c').textContent=j.i2c;
 $('live').innerHTML=card('VMOT',j.vmot.toFixed(2)+' V')+card('Right shoulder',j.ar.toFixed(2)+' A','peak '+j.pr.toFixed(2)+' A')+card('Left shoulder',j.al.toFixed(2)+' A','peak '+j.pl.toFixed(2)+' A')
-+card('Shoulder switches','R '+(j.swr?'ON':'off')+' / L '+(j.swl?'ON':'off'))+card('Trigger',j.trig?'PRESSED':'idle')+card('PIR',j.pir+' mV',j.pir>600?'motion':'idle')
++card('Shoulder home sw','R '+(j.swr?'H':'L')+' / L '+(j.swl?'H':'L'),'rev B: L = arm down')+card('Shoulder top sw','R '+(j.tr?'H':'L')+' / L '+(j.tl?'H':'L'),'rev B: L = fully up')+card('Trigger',j.trig?'PRESSED':'idle')+card('PIR',j.pir+' mV',j.pir>600?'motion':'idle')
 +card('Eye angle',j.ang<0?'&mdash;':(j.ang*360/4096).toFixed(1)+'&deg;',j.ang<0?'no AS5600':(j.mag?'magnet ok':'NO MAGNET'))+card('Eye switch (J9)',j.swe?'closed':'open')
 +card('Elbows','R '+j.er+' / L '+j.el)}catch(e){}setTimeout(poll,400)}poll();
 </script></main></body></html>)HTML";
@@ -229,9 +230,10 @@ void handleStatus() {
   char b[512];
   snprintf(b, sizeof b,
     "{\"ver\":\"%s\",\"msg\":\"%s\",\"i2c\":\"%s\",\"vmot\":%.2f,\"ar\":%.2f,\"al\":%.2f,\"pr\":%.2f,\"pl\":%.2f,"
-    "\"swr\":%d,\"swl\":%d,\"swe\":%d,\"trig\":%d,\"pir\":%d,\"ang\":%d,\"mag\":%d,\"er\":%d,\"el\":%d}",
+    "\"swr\":%d,\"swl\":%d,\"tr\":%d,\"tl\":%d,\"swe\":%d,\"trig\":%d,\"pir\":%d,\"ang\":%d,\"mag\":%d,\"er\":%d,\"el\":%d}",
     FW_VERSION, msg.c_str(), i2cFound.c_str(), vmot(), amps(PIN_CS_R), amps(PIN_CS_L), shR.peak, shL.peak,
-    digitalRead(PIN_SW_SH_R), digitalRead(PIN_SW_SH_L), digitalRead(PIN_SW_EYE) == LOW,
+    digitalRead(PIN_SW_SH_R), digitalRead(PIN_SW_SH_L), digitalRead(PIN_SW_TOP_R), digitalRead(PIN_SW_TOP_L),
+    digitalRead(PIN_SW_EYE) == LOW,
     digitalRead(PIN_TRIG) == LOW, (int)analogReadMilliVolts(PIN_PIR), ang, st >= 0 && (st & 0x20), elbowPos[0], elbowPos[1]);
   server.send(200, "application/json", b);
 }
@@ -265,6 +267,9 @@ void setup() {
   for (Pulse *p : {&shR, &shL, &eye}) { ledcAttach(p->in1, 20000, 8); ledcAttach(p->in2, 20000, 8); coast(*p); }
   ledcAttach(PIN_EYE_L1, 20000, 10); ledcAttach(PIN_EYE_L2, 20000, 10); ledSet(0);
   for (int p : {PIN_SW_SH_R, PIN_SW_SH_L, PIN_SW_EYE, PIN_TRIG}) pinMode(p, INPUT);   // pulls are on the board
+  // Top switches: rev B only (pull-ups on the board). On rev A these pins are unconnected, so
+  // the internal pull-up keeps them from floating (they read H).
+  for (int p : {PIN_SW_TOP_R, PIN_SW_TOP_L}) pinMode(p, INPUT_PULLUP);
   analogSetAttenuation(ADC_11db);
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);
