@@ -100,7 +100,7 @@ Repeat this section **after soldering each pigtail**: a single stray strand is e
 
 ## 8. Pigtail prep, before they go near the board
 
-- [ ] Mate each pigtail with its Freddy plug and map every pigtail wire to Freddy's wire by continuity. Write the map down; don't trust colors, and on the left elbow (two whites) don't trust order either.
+- [ ] Mate each pigtail with its Freddy plug and map every pigtail wire to Freddy's wire by continuity. Write the map down; don't trust colors. On the left elbow, **black is signal, not ground** (far white is ground).
 - [ ] Tin every wire end, trim to ~2 mm, no loose strands.
 - [ ] Solder one pigtail, re-check section 7 for that connector, then test that function with `freddy_pcb_test` before the next one.
 

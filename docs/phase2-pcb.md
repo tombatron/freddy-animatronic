@@ -101,7 +101,7 @@ Avoided: strapping pins 0, 3, 45, 46; USB 19, 20; octal PSRAM 35–37; UART0 43,
 | --- | --- | --- |
 | J1 | Adapter | Through-hole 5.5×2.1mm barrel jack, center + (matches the current 7.2V adapter), rated 5A+. The J2 screw terminal was dropped in layout: there wasn't room beside the fuse, and a battery or bigger brick can use a barrel pigtail |
 | J3 / J6 | Right / left shoulder motor (cable 1) | 1 OUT1, 2 OUT2 |
-| J4 / J7 | Right / left elbow (cable 2) | 1 GND, 2 VMOT, 3 signal |
+| J4 / J7 | Right / left elbow (cable 2) | 1 GND, 2 VMOT, 3 signal. **Colors differ by arm:** right = far black GND, middle black 7V, white signal; **left = far white GND, middle white 7V, black signal** (black is *not* ground on the left) |
 | J5 / J8 | Right / left shoulder switch (cable 3) | 1 +3V3 through 220Ω (R22/R23, red), 2 GND (black), 3 switch (yellow), 4 white (test point only) |
 | J9 | Eye home switch (head cable 1) | 1 switch (yellow), 2 GND (white). Unused now the switch is broken; see J14 |
 | J10 | Eye LEDs (head cable 2) | 1 LED + (yellow), 2 LED − (white) |
@@ -146,6 +146,17 @@ Rev A's TB6612 footprint was drawn from the labeled side, assuming a board with 
 - **TB6612: mount it labels-up, chip facing the PCB.** Solder the male headers on a spare module so the pins come out of the **chip** side, then match VM and PWMA to the silkscreen marks. A module with headers the normal way (pins out of the labeled side) plugs in mirrored and puts VM on GND. Chip-down is fine thermally: the eye motor and LEDs draw ~0.1A of its 1.2A rating.
 - **DRV8874s: chip-up, the normal way** (pins out of the labeled side). VIN goes in the square pad marked VIN.
 - **Dry-fit everything before soldering sockets:** put the female headers on each module, press it into the bare board and compare the module's labels with the silkscreen. Also check the ESP32's row spacing (25.4 mm), the amp's speaker holes against the two single-pin sockets (run wires if they don't line up), and the MP1584's corner labels.
+
+### Rev A bring-up results (board 1, Dec 2026)
+
+Working: power input and protection, both regulators, ESP32, I2C + AS5600, TB6612 head (eye LEDs, eye motor), amp + speaker, both shoulders, both elbows. Faults found were all assembly, none in the copper:
+
+- **Left elbow: wired with black as ground.** On the left arm black is the *signal* (see J4/J7 above). Symptom: J7 SIG idles at ~1V with the elbow plugged in (the elbow finds ground through its signal input), 3.3V unplugged. Fix: far white to pad 1, black to pad 3.
+- **Left shoulder: U4 VIN socket joint open.** Looked fine, beeped from pin to pad, but the pad didn't reach VMOT. Re-making that one joint fixed it. Check: module VIN pin beeps to the VMOT test pad.
+- **Stray strand across J7 pads 2-3** put 7.2V on the elbow signal line. Tin and trim pigtail wires; check neighbouring pads after each pigtail ([pre-solder test](revA-board-pretest.md), section 7).
+- **Right shoulder switch reads off at the top.** Board side proven (jumper J5 pad 1 to 3 shows ON). Still open: in the arm or its plug.
+
+For rev B: print the per-arm wire colors on the J4/J7 silkscreen.
 
 ## Open questions
 
