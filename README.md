@@ -73,4 +73,4 @@ python3 tools/elbow_frame.py build -400 1500
 
 - Every ESP32 input goes through a 47k/22k divider (7.6V becomes 2.4V) or a 1kΩ series resistor. Nothing on the harness is wired straight to a GPIO.
 - **Always tie the ESP32's ground to Freddy's ground.** A missing ground caused most of the confusing readings during Phase 1.
-- Elbow commands are clamped to the measured ranges (right −700..290, left −700..550).
+- Elbow commands are clamped to the measured ranges (right −700..290, left −690..−120).

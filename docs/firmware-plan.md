@@ -52,7 +52,7 @@ Each driver owns its hardware, never blocks, and is stepped from `loop()` (or it
 
 ### Elbows (serial, GPIO17/18)
 
-- **Commands:** `to(position, ms)`, clamped to each arm's range (right −700…290, set on the bench in 1.3.6; left −700…550). Home is −700 on the right and −690 on the left (the left elbow hunts at −700).
+- **Commands:** `to(position, ms)`, clamped to each arm's range (right −700…290, set on the bench in 1.3.6; left −690…−120, set on the bench in 1.3.7: further in, the elbow hits its stop and the servo lets go after ~3 s). Home is −700 on the right and −690 on the left (the left elbow hunts at −700).
 - **Keep-alive:** resend the active command every 1.06 s, as the stock board does.
 - **No feedback.** The page shows the last commanded position. On boot, both are sent home.
 

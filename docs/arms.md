@@ -41,7 +41,7 @@ The elbow is a self-contained servo module: power, ground and a one-way 9600-bau
 | Elbow | Device ID | Range | Home | Stock board used |
 | --- | --- | --- | --- | --- |
 | Right | 01 | −700 to 350 (servo stops near −675; firmware limits it to 290) | −700 | −700 to 200 |
-| Left | 01 | −700 to 550 | −700 | not captured |
+| Left | 01 | −700 to 550 (firmware uses −690 to −120: further in it hits a stop and the servo releases) | −690 | not captured |
 
 Both elbows answer to ID 01. The board tells them apart by **which wire** it talks on, so a controller needs one transmit pin per elbow.
 
