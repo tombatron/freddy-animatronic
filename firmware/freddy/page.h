@@ -126,6 +126,10 @@ td:first-child{color:var(--mute)}
     <div class="set"><input id="pinIn" type="password" inputmode="numeric" placeholder="PIN"><button class="btn primary" id="unlock">Unlock</button></div>
   </div>
   <div id="settingsBody" class="grid hide">
+    <div class="card"><h2>Arms</h2>
+      <div class="row"><button class="btn primary" data-armcal="R">Calibrate right</button><button class="btn primary" data-armcal="L">Calibrate left</button></div>
+      <div class="sub">Finds the bottom, then times a full lift and a full lower, touching each end stop gently. About 10 seconds. Keep a hand near STOP the first time.</div>
+    </div>
     <div class="card"><h2>Eyes</h2>
       <div class="row"><button class="btn primary" id="calib">Calibrate</button><button class="btn" id="swap">Swap left/right</button></div>
       <div class="sub">Calibrate runs the cam disc about 1.5 turns and finds full left, full right and center.</div>
@@ -215,6 +219,7 @@ function addLog(lines){const ul=$('#log');for(const l of lines){if(l.seq<=lastSe
 $('#unlock').onclick=()=>{pin=$('#pinIn').value;send({cmd:'unlock',pin})};
 $('#pinIn').onkeydown=e=>{if(e.key==='Enter')$('#unlock').click()};
 $('#calib').onclick=()=>send({cmd:'eyes_calibrate'});
+$$('[data-armcal]').forEach(b=>b.onclick=()=>send({cmd:'arm_calibrate',side:b.dataset.armcal}));
 $('#swap').onclick=()=>send({cmd:'eyes_swap'});
 $('#resetSet').onclick=()=>{if(confirm('Reset all tuning to defaults?')){send({cmd:'settings_reset'});setTimeout(()=>send({cmd:'settings'}),300)}};
 $('#setPin').onclick=()=>{const n=$('#newPin').value;send({cmd:'pin',new:n});pin=n;$('#newPin').value=''};

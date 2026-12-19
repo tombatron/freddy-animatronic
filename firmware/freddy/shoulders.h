@@ -16,6 +16,7 @@ void shouldersBegin();
 void shouldersStep(uint32_t now);
 void shoulderTo(int side, float target);   // 0..1; homes first if the position isn't known
 void shoulderHome(int side);
+void shoulderCalibrate(int side);          // times a full lift and lower, end stop to end stop
 void shoulderStop(int side);               // brake now
 void shouldersStopAll();
 ShoulderInfo shoulderInfo(int side);

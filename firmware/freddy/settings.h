@@ -5,9 +5,10 @@
 
 struct Settings {
   // shoulders (index 0 = right, 1 = left)
-  float liftMs[2]    = {4000, 4000};   // rest to "up" at liftPct (stock: about 4 s at ~43%)
-  float lowerMs[2]   = {2800, 2800};   // "up" to rest at lowerPct
-  float liftPct      = 45;             // duty while lifting
+  float liftMs[2]    = {4000, 4000};   // bottom to top at liftPct (set by the arm calibration)
+  float lowerMs[2]   = {2800, 2800};   // top to bottom at lowerPct (set by the arm calibration)
+  float liftPct      = 55;             // duty while lifting
+  float raiseTo      = 0.9f;           // "Raise" stops this far up the calibrated travel (1 = the top stop)
   float lowerPct     = 70;             // duty while lowering, until the final approach
   float approachAt   = 0.25f;          // switch to the gentle final approach below this estimated position
   float approachPct  = 35;             // duty for the final approach and for homing

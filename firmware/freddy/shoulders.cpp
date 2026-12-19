@@ -10,8 +10,10 @@ const uint32_t RAMP_MS = 150;        // soft start: duty ramps up over this
 const uint32_t SETTLE_MS = 250;      // after a start or a duty change: no baseline yet
 const uint32_t ABS_AFTER_MS = 150;   // start-up surge is over by now (absolute check during settle)
 
-enum Phase { IDLE, HOMING, LIFT, LOWER, APPROACH };
-static const char *PHASE_NAMES[] = {"idle", "homing", "lifting", "lowering", "approach"};
+// Calibration: find the bottom gently, then time a full lift and a full lower, end stop to end stop.
+enum Phase { IDLE, HOMING, LIFT, LOWER, APPROACH, CAL_HOME, CAL_UP, CAL_DOWN };
+static const char *PHASE_NAMES[] = {"idle", "homing", "lifting", "lowering", "approach", "calibrating", "calibrating", "calibrating"};
+const uint32_t CAL_LIMIT_MS = 15000;
 
 struct Sh {
   int in1, in2, cs;
@@ -70,6 +72,14 @@ void shoulderHome(int side) {
   logf("%s shoulder: homing", sideName(side));
 }
 
+void shoulderCalibrate(int side) {
+  Sh &s = sh[side];
+  s.pending = -1;
+  halt(s);
+  run(s, CAL_HOME, -1, S.approachPct, true);
+  logf("%s shoulder: calibrating (bottom, full lift, full lower)", sideName(side));
+}
+
 void shoulderTo(int side, float target) {
   Sh &s = sh[side];
   target = constrain(target, 0.0f, 1.0f);
@@ -109,6 +119,30 @@ static void contact(int side, float a, uint32_t now) {
   Sh &s = sh[side];
   switch (s.phase) {
     case HOMING: case APPROACH: atBottom(side, "contact"); break;
+    case CAL_HOME:                  // at the bottom: now time a full lift
+      halt(s); s.pos = 0; s.homed = true;
+      run(s, CAL_UP, 1, S.liftPct, true);
+      break;
+    case CAL_UP: {                  // at the top: save the lift time, time a full lower
+      uint32_t t = since(s.startAt, now);
+      halt(s);
+      if (t < 800) { fault(side == LEFT ? "left shoulder" : "right shoulder", "calibration: lift stopped after %.2f s, too soon for the top. Not saved", t / 1000.0f); break; }
+      s.pos = 1;
+      S.liftMs[side] = t;
+      logf("%s shoulder: full lift %.2f s at %.0f%%", sideName(side), t / 1000.0f, S.liftPct);
+      run(s, CAL_DOWN, -1, S.lowerPct, true);
+      break;
+    }
+    case CAL_DOWN: {                // at the bottom again: save the lower time, done
+      uint32_t t = since(s.startAt, now);
+      halt(s);
+      if (t < 500) { s.homed = false; fault(side == LEFT ? "left shoulder" : "right shoulder", "calibration: lower stopped after %.2f s, too soon. Not saved", t / 1000.0f); break; }
+      s.pos = 0; s.homed = true;
+      S.lowerMs[side] = t;
+      settingsSave();
+      logf("%s shoulder: full lower %.2f s at %.0f%%. Calibrated.", sideName(side), t / 1000.0f, S.lowerPct);
+      break;
+    }
     case LOWER:                     // reached the bottom sooner than the estimate said
       atBottom(side, "contact, early: the lower time may be too long");
       break;
@@ -141,7 +175,7 @@ static void stepOne(int side, uint32_t now) {
   if (s.dir > 0) s.pos += dt / S.liftMs[side] * (s.duty / S.liftPct);
   else s.pos -= dt / S.lowerMs[side] * (s.duty / S.lowerPct);
   s.pos = constrain(s.pos, 0.0f, 1.0f);
-  if ((s.phase == APPROACH || s.phase == HOMING) && s.pos < 0.02f) s.pos = 0.02f;   // 0 only on contact
+  if ((s.phase == APPROACH || s.phase == HOMING || s.phase == CAL_HOME) && s.pos < 0.02f) s.pos = 0.02f;   // 0 only on contact
 
   // hard trip
   s.tripFor = a > S.tripA ? s.tripFor + dt : 0;
@@ -156,7 +190,7 @@ static void stepOne(int side, uint32_t now) {
   if (inDuty < SETTLE_MS) {
     // No baseline yet. Only in the gentle phases (they can start against the stop),
     // and only after the start-up surge: a current that stays high means contact.
-    if ((s.phase == APPROACH || s.phase == HOMING) && inDuty >= ABS_AFTER_MS) {
+    if ((s.phase == APPROACH || s.phase == HOMING || s.phase == CAL_HOME) && inDuty >= ABS_AFTER_MS) {
       s.absFor = a > S.contactAbsA ? s.absFor + dt : 0;
       if (s.absFor >= 2 * S.contactMs) { contact(side, a, now); return; }
     }
@@ -189,6 +223,9 @@ static void stepOne(int side, uint32_t now) {
       if (inDuty > expect * 2.5f + 2000) { halt(s); s.homed = false; fault(side == LEFT ? "left shoulder" : "right shoulder", "no contact at the bottom; will re-home"); }
       break;
     }
+    case CAL_HOME: case CAL_UP: case CAL_DOWN:
+      if (running > (s.phase == CAL_HOME ? S.homeMaxMs : CAL_LIMIT_MS)) { halt(s); fault(side == LEFT ? "left shoulder" : "right shoulder", "calibration: no end stop found"); }
+      break;
     case HOMING:
       if (running > S.homeMaxMs) { halt(s); fault(side == LEFT ? "left shoulder" : "right shoulder", "homing: no contact within %.0f s", S.homeMaxMs / 1000); }
       break;

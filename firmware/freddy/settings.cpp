@@ -10,6 +10,7 @@ const SettingDef SETTING_DEFS[] = {
   {"lowerMsR",  "Right arm: lower time (ms)",          "Shoulders", &S.lowerMs[0],  500, 10000, 100},
   {"lowerMsL",  "Left arm: lower time (ms)",           "Shoulders", &S.lowerMs[1],  500, 10000, 100},
   {"liftPct",   "Lift power (%)",                      "Shoulders", &S.liftPct,     20, 100, 1},
+  {"raiseTo",   "Raise goes this far up (0-1)",        "Shoulders", &S.raiseTo,     0.3f, 1, 0.05f},
   {"lowerPct",  "Lower power (%)",                     "Shoulders", &S.lowerPct,    20, 100, 1},
   {"apprAt",    "Gentle approach below position",      "Shoulders", &S.approachAt,  0.05f, 0.8f, 0.05f},
   {"apprPct",   "Approach and homing power (%)",       "Shoulders", &S.approachPct, 15, 60, 1},

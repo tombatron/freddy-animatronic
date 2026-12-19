@@ -50,7 +50,7 @@ String apiCommand(const char *json, bool &unlocked) {
       if (to.is<float>()) shoulderTo(s, to.as<float>());
       else {
         const char *t = to | "";
-        if (!strcmp(t, "up")) shoulderTo(s, 1);
+        if (!strcmp(t, "up")) shoulderTo(s, S.raiseTo);
         else if (!strcmp(t, "down")) shoulderTo(s, 0);
         else if (!strcmp(t, "home")) shoulderHome(s);
         else if (!strcmp(t, "stop")) shoulderStop(s);
@@ -94,7 +94,8 @@ String apiCommand(const char *json, bool &unlocked) {
 
   // ---- settings (PIN) ----
   bool settingsCmd = !strcmp(cmd, "settings") || !strcmp(cmd, "set") || !strcmp(cmd, "settings_reset") ||
-                     !strcmp(cmd, "pin") || !strcmp(cmd, "eyes_calibrate") || !strcmp(cmd, "eyes_swap");
+                     !strcmp(cmd, "pin") || !strcmp(cmd, "eyes_calibrate") || !strcmp(cmd, "eyes_swap") ||
+                     !strcmp(cmd, "arm_calibrate");
   if (settingsCmd && !unlocked) return err("locked: enter the PIN");
   if (!strcmp(cmd, "settings")) return apiSettings();
   if (!strcmp(cmd, "set")) {
@@ -116,6 +117,12 @@ String apiCommand(const char *json, bool &unlocked) {
   }
   if (!strcmp(cmd, "eyes_calibrate")) { eyesCalibrate(); return ok(); }
   if (!strcmp(cmd, "eyes_swap")) { eyesSwap(); return ok(); }
+  if (!strcmp(cmd, "arm_calibrate")) {
+    int m = sides(d["side"]);
+    if (m != 1 && m != 2) return err("side must be L or R");
+    shoulderCalibrate(m == 2 ? LEFT : RIGHT);
+    return ok();
+  }
 
   return err("unknown command");
 }

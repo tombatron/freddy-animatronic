@@ -2,7 +2,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "1.0.1"
+#define FW_VERSION "1.1.0"
 extern const char *FW_BUILD;
 
 const char *const HOSTNAME = "freddy";
