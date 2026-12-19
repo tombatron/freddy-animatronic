@@ -23,7 +23,7 @@ struct Sh {
   int in1, in2, cs, swHome, swTop;
   bool home = false, top = false;    // debounced switch states
   uint8_t homeN = 0, topN = 0;       // consecutive samples disagreeing with the state
-  bool topWarned = false, bothWarned = false, homeOpenLogged = false;
+  bool topWarned = false, bothWarned = false, homeOpenLogged = false, homeWas = false;
   Phase phase = IDLE;
   float pos = 0;                     // estimate
   bool homed = false;
@@ -112,9 +112,10 @@ static void atBottom(int side, const char *how);
 
 void shoulderHome(int side) {
   Sh &s = sh[side];
-  if (swOn() && s.home) { halt(s); s.homed = false; atBottom(side, "switch"); return; }
   s.homed = false;
-  run(s, HOMING, -1, S.approachPct, true);
+  // The home switch closes some way above the bottom (it rides a cam), so the bottom itself is
+  // still found by contact. With switches: lower at normal power until the switch closes, then gently.
+  run(s, HOMING, -1, (swOn() && !s.home) ? S.lowerPct : S.approachPct, true);
   logf("%s shoulder: homing", sideName(side));
 }
 
@@ -206,6 +207,8 @@ static void stepOne(int side, uint32_t now) {
   s.amps += (a - s.amps) * 0.2f;
   if (side == RIGHT) swPins();       // follows the setting
   swRead(s);
+  bool homeEdge = swOn() && s.home && !s.homeWas;   // just closed
+  s.homeWas = s.home;
   if (swOn() && s.home && s.top) {   // can't both be closed: wiring fault (reported once)
     if (s.phase != IDLE) { halt(s); s.homed = false; }
     if (!s.bothWarned) { s.bothWarned = true; fault(shName(side), "home and top switches both closed: check the switch wiring"); }
@@ -238,10 +241,10 @@ static void stepOne(int side, uint32_t now) {
   // end stop switches
   uint32_t running0 = since(s.startAt, now);
   if (swOn()) {
-    if (s.dir < 0 && s.home) {
-      if (s.phase == CAL_DOWN) { contact(side, a, now); return; }       // times the lower
-      if (s.phase == CAL_HOME) { halt(s); s.pos = 0; s.homed = true; s.startAt = now; run(s, CAL_UP, 1, S.liftPct, true); return; }
-      atBottom(side, "switch"); return;
+    // home switch closing while lowering: nearly there, finish gently to contact
+    if (s.dir < 0 && homeEdge) {
+      if (s.phase == LOWER && s.target == 0) run(s, APPROACH, -1, S.approachPct, false);
+      else if (s.phase == HOMING) run(s, HOMING, -1, S.approachPct, false);
     }
     if (s.dir > 0 && s.top) {
       halt(s); s.pos = 1;
@@ -250,12 +253,6 @@ static void stepOne(int side, uint32_t now) {
         S.liftMs[side] = running0;
         run(s, CAL_DOWN, -1, S.lowerPct, true);
       }
-      return;
-    }
-    // the home switch must open well before the top (its cam keeps it closed for a while)
-    if (s.dir > 0 && s.home && running0 > max(3000.0f, S.liftMs[side] * 0.75f)) {
-      halt(s); s.homed = false;
-      fault(shName(side), "home switch still closed after raising %.1f s: check the switch wiring", running0 / 1000.0f);
       return;
     }
     if (s.dir > 0 && !s.home && !s.homeOpenLogged) {
