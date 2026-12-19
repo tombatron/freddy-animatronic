@@ -41,11 +41,13 @@ Each driver owns its hardware, never blocks, and is stepped from `loop()` (or it
 
 - **Commands:** `up`, `down`, `to(fraction)` (0 = rest, 1 = up), `stop`.
 - **Rev A has no position feedback** (the limit switches can't be read). Position is estimated from drive time:
-  - **Home** = lower at low duty until a **stall** is seen on the current sense (above the threshold for 150 ms), then stop. That's position 0. Done at boot and after any STOP.
+  - **Home** = lower at low duty until **contact** is detected (below), then stop. That's position 0. Done at boot and after any STOP.
   - **Lift** time and duty are settings (start from the stock show: about 4 s at ~43%). "Up" never drives into the top stop: it stops at the calibrated time.
   - **Lower** at full duty for most of the travel, then a short low-duty final approach that ends on the stall.
 - **Rev B:** the home and top switches replace the estimates (`PIN_SW_SH_*`, `PIN_SW_TOP_*`, LOW = closed). Same commands, so shows don't change.
-- **Protection:** a current trip (sustained above 2.5 A for 250 ms, not a single sample), a maximum run time per move, and a slew-limited start so the motor doesn't jump.
+- **Contact detection (catch the stall as it starts):** a motor that hits a stop slows, loses back-EMF, and its current climbs over ~20–50 ms before reaching full stall. So each move learns its own running current (a moving average once the start-up surge has passed, ~300 ms in) and calls it contact when the current rises well above that baseline (for example 1.6× and at least +0.4 A) for 30 ms. That fires at the start of the climb, and because the final approach is at low duty, the arm touches the stop gently and is stopped within a few tens of ms. Thresholds are settings, tuned in milestone 1 from logged current traces.
+- **Protection:** a hard current trip as the backstop (sustained above 2.5 A for 250 ms, not a single sample), a maximum run time per move, and a slew-limited start so the motor doesn't jump.
+- **Not planned:** sensorless position by counting commutator ripple in the current. Possible in principle, but finicky; contact detection plus timed moves is enough.
 
 ### Elbows (serial, GPIO17/18)
 
