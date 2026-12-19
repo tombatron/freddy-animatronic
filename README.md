@@ -46,6 +46,7 @@ In Phase 2 the stock board is removed and an ESP32-S3 controller plugs into the 
 | [docs/phase2-plan.md](docs/phase2-plan.md) | Requirements and parts for the custom controller |
 | [docs/head-bench-test.md](docs/head-bench-test.md) | Head bench test: what else can the eyes do (speed, reverse, aim, glances, LED effects)? |
 | [docs/phase2-power-test.md](docs/phase2-power-test.md) | Breadboard power test: does the 5V rail survive a shoulder lift? |
+| [docs/firmware-plan.md](docs/firmware-plan.md) | Plan for the final firmware: drivers, safety, show engine and format, voice, API, web pages, milestones |
 | [docs/phase2-pcb.md](docs/phase2-pcb.md) | Controller PCB (rev A built, rev B ready): KiCad project, GPIO map, connectors, bring-up results, ordering, enclosure |
 | [docs/revA-bringup.md](docs/revA-bringup.md) · [docs/revA-board-pretest.md](docs/revA-board-pretest.md) | Bring-up checklist, and a trace-by-trace test of a bare board before soldering |
 | [docs/future-improvements.md](docs/future-improvements.md) | Later upgrades: eye angle sensor (AS5600 on the eye pivot), stock-compatible eye switch replacement, servo-driven eyes + radar tracking |

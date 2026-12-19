@@ -1,0 +1,231 @@
+# Freddy firmware plan
+
+The final controller software for the rev A board (and rev B). This is the plan to argue with before any code: what it does, how it's built, the formats and messages, and the order to build it in.
+
+## Goals
+
+From the planning session (Dec 2026):
+
+1. **Live control and shows, both in v1.** Drive Freddy by hand from a phone, and run shows fired by the PIR, the trigger jack or a web button. The first show is the stock show, recreated.
+2. **A web show builder,** so custom shows can be made without code.
+3. **Sound:** saved clips; type text and Freddy says it in a scary voice; a voice changer.
+4. **A PC API from day one,** so AI and better voices can be added later without touching the firmware.
+
+And from the rest of the project: reliability over cleverness, simple controls (the eyes work by auto-calibration and five positions), and nothing that needs the enclosure opened for routine changes.
+
+## Architecture
+
+```
+        phone / PC browser                       PC (later)
+   control page · show builder · voice      AI, Piper voices, camera
+                 │  WebSocket + HTTP                │  same API
+                 └──────────────┬───────────────────┘
+┌───────────────────────────────┴──────────────────────────────────┐
+│ ESP32-S3                                                          │
+│  web server ── API (commands in, state out) ── show engine        │
+│                        │                         │               │
+│                     safety (watchdog, STOP, limits, cooldown)     │
+│                        │                                          │
+│  drivers: shoulders · elbows · eyes · LEDs · audio · inputs       │
+│  storage: LittleFS (shows, clips, settings) · OTA updates         │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+Everything the page can do goes through the API, and so does everything the show engine does. There is one way to move Freddy, which keeps safety in one place.
+
+## Drivers
+
+Each driver owns its hardware, never blocks, and is stepped from `loop()` (or its own FreeRTOS task where noted). Each takes high-level commands and reports state.
+
+### Shoulders (DRV8874 ×2)
+
+- **Commands:** `up`, `down`, `to(fraction)` (0 = rest, 1 = up), `stop`.
+- **Rev A has no position feedback** (the limit switches can't be read). Position is estimated from drive time:
+  - **Home** = lower at low duty until a **stall** is seen on the current sense (above the threshold for 150 ms), then stop. That's position 0. Done at boot and after any STOP.
+  - **Lift** time and duty are settings (start from the stock show: about 4 s at ~43%). "Up" never drives into the top stop: it stops at the calibrated time.
+  - **Lower** at full duty for most of the travel, then a short low-duty final approach that ends on the stall.
+- **Rev B:** the home and top switches replace the estimates (`PIN_SW_SH_*`, `PIN_SW_TOP_*`, LOW = closed). Same commands, so shows don't change.
+- **Protection:** a current trip (sustained above 2.5 A for 250 ms, not a single sample), a maximum run time per move, and a slew-limited start so the motor doesn't jump.
+
+### Elbows (serial, GPIO17/18)
+
+- **Commands:** `to(position, ms)`, clamped to each arm's range (right −700…350, left −700…550). Home is −700.
+- **Keep-alive:** resend the active command every 1.06 s, as the stock board does.
+- **No feedback.** The page shows the last commanded position. On boot, both are sent home.
+
+### Eyes (TB6612 A + AS5600)
+
+- From `freddy_head_web`: a one-sweep automatic calibration (stored), five positions (−100, −50, 0, 50, 100), forward-only seeks that brake early by the learned coast, and one retry.
+- **Commands:** `to(position)`, `sweep(on)` (the stock-style continuous sweep), `calibrate`.
+- If the magnet reading is lost, the eyes stop and report it; shows carry on without them.
+
+### LEDs (TB6612 B)
+
+- **Commands:** `level(%)`, `effect(steady | breathe | flicker | stock_flicker)`, `off`.
+
+### Audio (MAX98357A over I2S, its own FreeRTOS task)
+
+- One mixer-less player that takes **one source at a time**: a clip from flash, or the live stream.
+- **Format everywhere:** 16 kHz, 16-bit, mono PCM (WAV on flash). Mono 16 kHz is plenty for a 2-inch speaker, and it keeps clips small.
+- **Stream input:** binary WebSocket frames of raw PCM, with a **300 ms jitter buffer in PSRAM** (the N16R8 has 8 MB, so buffers are cheap). Underruns play silence, and the stream ends after 1 s of silence.
+- **Volume** is a setting (software gain). The amp's hardware gain stays at 9 dB.
+- A stream **pre-empts** a clip, and STOP silences everything.
+
+### Inputs
+
+- **PIR** (ADC, GPIO9): motion = above 600 mV, debounced over 200 ms.
+- **Trigger jack** (GPIO8, LOW = pressed): debounced over 30 ms.
+- **Web/API trigger:** the same path as the jack.
+
+## Safety (always on)
+
+- **STOP** (page button, API, or `x` on serial): all motors brake, audio goes silent, the running show ends, elbows hold. Shoulders re-home on the next command.
+- **Watchdog** (3 s): a hang resets the chip, and every motor pin drops at reset.
+- **Boot:** nothing moves until WiFi is up and 2 s have passed. Then a gentle home sequence: elbows home, shoulders lower to the stall, eyes to center.
+- **Limits:** elbow ranges clamped, shoulder run time and current capped, eye seek retries capped.
+- **Brown-out guard:** if VMOT drops below 5.5 V for 200 ms (the adapter is struggling), stop the shoulders and report it.
+- **Show cooldown** (setting, default 10 s) so the PIR can't machine-gun shows.
+- **Kid-safe settings:** calibration, limits, WiFi and updates sit behind a PIN on the Settings page. The control page and show builder don't need it.
+
+## Show engine
+
+A show is a **timeline**: a list of steps, each at a time offset from the start, each one command. The engine starts every step whose time has come, so steps on different parts of Freddy overlap naturally. A show ends when its last step finishes or `length` is reached.
+
+### Show format (JSON, one file per show in `/shows`)
+
+```json
+{
+  "name": "Stock show",
+  "length": 30.0,
+  "steps": [
+    { "t": 0.0,  "do": "eyes",     "sweep": true },
+    { "t": 0.0,  "do": "leds",     "effect": "steady", "level": 80 },
+    { "t": 0.5,  "do": "shoulder", "side": "R", "to": "up" },
+    { "t": 2.0,  "do": "elbow",    "side": "R", "pos": 200, "ms": 1000 },
+    { "t": 3.0,  "do": "sound",    "clip": "laugh.wav" },
+    { "t": 9.0,  "do": "say",      "text": "Hello there", "voice": "creepy" },
+    { "t": 24.0, "do": "leds",     "effect": "flicker" },
+    { "t": 27.0, "do": "elbow",    "side": "R", "pos": -700, "ms": 1500 },
+    { "t": 27.5, "do": "shoulder", "side": "R", "to": "down" },
+    { "t": 29.0, "do": "eyes",     "to": 0 }
+  ]
+}
+```
+
+- `say` steps are rendered to a clip when the show is saved in the builder (see Voice), so a show never needs a phone or PC to run.
+- Every show ends with Freddy at rest (the engine appends a home step if the show doesn't).
+- **The stock show** is rebuilt from the captures (`right_arm_run*.csv`, `left_shoulder.csv`, `head_show.csv`, `right_elbow_uart_9600.txt`): eye sweep for six cycles, then stop at center; the shoulder lifts about 4 s at ~43%, lowers about 2 s at full; the elbow frames and their timing; the LED flicker near the end. It ships as `/shows/stock.json`.
+
+### Triggers and modes
+
+- **Mode:** `armed` (PIR and jack fire shows), `manual` (only the page does anything), `asleep` (nothing; LEDs off). Shown big on the control page.
+- **Trigger mapping** (setting): PIR → a show or `random`; jack → a show; web button → any show.
+- **While a show runs,** new triggers are ignored. Manual commands from the page stop the show first, so the page always wins.
+
+## Voice (in the browser)
+
+Freddy only plays clips and streams. The voice features run in the page and send audio.
+
+- **Type to speak:** **eSpeak-ng compiled to WebAssembly** turns the text into audio in the browser (about 1–2 MB, served from Freddy's flash so it works offline). Its own pitch and speed settings plus a **WebAudio effects chain** make it scary. Presets: `creepy` (low pitch, slow, reverb), `robot` (ring modulator), `demon` (pitch down plus distortion). The result streams to Freddy, with a "save as clip" button.
+- **Voice changer:** the phone's mic goes through the same effects and streams to Freddy. Expect about a quarter to half a second of lag, so it's walkie-talkie style.
+  - **Catch:** browsers only allow the microphone on secure pages (HTTPS or localhost), and Freddy's page is plain HTTP on the home network. Options, to pick before milestone 4:
+    1. HTTPS on Freddy with a self-signed certificate (one "not secure" warning to accept per device; the async web server needs a TLS-capable fork);
+    2. the voice changer lives in the PC companion (localhost counts as secure);
+    3. a browser flag on one phone (Chrome's "insecure origins treated as secure").
+  - Type-to-speak isn't affected; it needs no mic.
+- **Later, on the PC:** natural voices with **Piper** (a local, free text-to-speech engine) and the same effects, sent through the API's audio stream. Nothing changes on Freddy.
+
+## API
+
+One WebSocket at `/api` carries JSON text messages both ways, plus binary frames for audio. The web pages use the same API, so the PC gets everything the page can do.
+
+**Commands in** (each gets an `ack` or an `error` with its `id`):
+
+```json
+{"id": 7, "cmd": "shoulder", "side": "L", "to": "up"}
+{"id": 8, "cmd": "elbow", "side": "R", "pos": 200, "ms": 1000}
+{"id": 9, "cmd": "eyes", "to": -50}
+{"id": 10, "cmd": "leds", "effect": "flicker", "level": 100}
+{"id": 11, "cmd": "sound", "clip": "laugh.wav"}
+{"id": 12, "cmd": "show", "name": "stock"}
+{"id": 13, "cmd": "mode", "mode": "armed"}
+{"id": 14, "cmd": "stop"}
+{"id": 15, "cmd": "stream", "rate": 16000}
+```
+
+After `stream`, binary frames are PCM until `{"cmd": "stream_end"}`.
+
+**State out** (pushed on change only):
+
+```json
+{"evt": "state", "mode": "armed", "show": null,
+ "shoulders": {"L": {"pos": 0.0, "moving": false, "amps": 0.0}, "R": {...}},
+ "elbows": {"L": -700, "R": -700}, "eyes": {"pos": 0, "cal": true},
+ "leds": {"effect": "off"}, "audio": "idle", "vmot": 7.2}
+{"evt": "trigger", "source": "pir"}
+{"evt": "fault", "what": "shoulder_R", "why": "current"}
+```
+
+**HTTP:** `GET/PUT/DELETE /files/shows/<name>.json` and `/files/clips/<name>.wav` (uploads), `POST /update` (firmware, PIN-protected), `GET /` (page, with the freddy.local → IP redirect).
+
+**Auth:** home network only. The API has an optional token (a setting) for when the PC side arrives. Settings and updates need the PIN.
+
+## Web pages
+
+All of them use Turbo over the WebSocket, as `freddy_head_web` does: cards pushed only when they change, and Turbo loaded from a CDN with a fallback.
+
+1. **Control** (the default, built for a phone and a kid): a big mode switch; STOP; arm up/down for each side; elbow sliders; five eye buttons; LED effects; a sound board of clip buttons; a "say something" box; and a list of shows with Play buttons.
+2. **Show builder:** a timeline with one lane per part (left arm, right arm, eyes, LEDs, sound). Tap to add a step, drag to move it, then Play to preview on Freddy and Save. "Record" mode is a later extra: drive Freddy live and keep what you did.
+3. **Sounds:** upload WAV clips (converted to 16 kHz mono in the browser on upload), play, rename, delete; the type-to-speak and voice changer panels; a storage meter.
+4. **Settings (PIN):** triggers, cooldown, volume, the shoulder lift time and duty plus a "find home" test, eye calibration, elbow ranges, WiFi, firmware update.
+5. **Status:** live readings (VMOT, currents, inputs, the angle sensor, faults) and a log.
+
+## Storage
+
+16 MB flash, with a custom partition table:
+
+| Partition | Size | Holds |
+| --- | --- | --- |
+| app0 / app1 | 3 MB each | firmware, A/B for OTA updates |
+| LittleFS | ~9.9 MB | `/shows`, `/clips`, `/web` (eSpeak WASM, page assets), `settings.json` |
+
+At 16 kHz mono 16-bit, clips use 32 KB per second, so about **4 minutes of audio** fit after the web assets. If that's tight, IMA-ADPCM (4:1) is a later option.
+
+## Code layout
+
+Arduino IDE / arduino-cli, ESP32 core 3.x, one sketch with one file per module:
+
+```
+firmware/freddy/
+  freddy.ino          setup/loop, wiring the modules together
+  pins.h              from freddy_pcb_pins.h (generated)
+  shoulders.{h,cpp}   elbows.{h,cpp}   eyes.{h,cpp}   leds.{h,cpp}
+  audio.{h,cpp}       inputs.{h,cpp}   safety.{h,cpp}
+  show.{h,cpp}        api.{h,cpp}      web.{h,cpp}     store.{h,cpp}
+  page_*.h            pages (or served from LittleFS /web)
+  secrets.h           WiFi (git-ignored)
+```
+
+Libraries: ESPAsyncWebServer and AsyncTCP (already in use), ArduinoJson, LittleFS, ESP_I2S. The browser side uses eSpeak-ng (WASM) and Turbo.
+
+## Milestones
+
+Each ends with something that works on Freddy.
+
+| # | Milestone | Done when |
+| --- | --- | --- |
+| 1 | **Core and live control:** drivers, safety, API, Control and Status pages, OTA | Every part moves from a phone; STOP works mid-move; a firmware update installs over WiFi |
+| 2 | **Shows:** engine, JSON shows, the stock show, triggers and modes | The PIR fires the recreated stock show, and it ends with Freddy at rest |
+| 3 | **Sound:** clips, the stream endpoint, sound steps in shows | A show plays a clip at the right moment; a PC script can stream audio |
+| 4 | **Voice:** type-to-speak with presets, save as clip; the voice changer (after the HTTPS decision) | Your son types a line and Freddy says it creepily |
+| 5 | **Show builder** | A new show made entirely on a phone plays from the PIR |
+| 6 | **PC side** (whenever): AI reactions, Piper voices, camera | — |
+
+v1 is milestones 1 and 2.
+
+## Open questions
+
+1. **Voice changer and HTTPS:** which of the three options? (Not needed until milestone 4.)
+2. **Shoulder "up" on rev A:** is a timed lift repeatable enough, or does it drift as the adapter warms up? Milestone 1 will tell; the fallback is lifting by measured current profile.
+3. **PIR placement:** the stock PIR only reaches ~1.3 V on motion. Check the false-trigger rate in the real spot before trusting `armed` mode overnight.
+4. **Quiet hours:** should `asleep` switch on automatically at night (from the time over WiFi)?
