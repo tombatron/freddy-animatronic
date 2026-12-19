@@ -1,5 +1,6 @@
 #include "elbows.h"
 #include "config.h"
+#include "settings.h"
 #include "events.h"
 #include "freddy_pcb_pins.h"
 
@@ -27,8 +28,8 @@ void elbowsBegin() {
   Serial2.begin(9600, SERIAL_8N1, -1, PIN_ELBOW_L_TX);
 }
 
-int elbowMin(int side) { return side == LEFT ? ELBOW_MIN_L : ELBOW_MIN_R; }
-int elbowMax(int side) { return side == LEFT ? ELBOW_MAX_L : ELBOW_MAX_R; }
+int elbowMin(int side) { return (int)S.elMin[side]; }
+int elbowMax(int side) { return max((int)S.elMax[side], elbowMin(side) + 50); }   // never inverted
 
 void elbowTo(int side, int p, int ms) {
   p = constrain(p, elbowMin(side), elbowMax(side));

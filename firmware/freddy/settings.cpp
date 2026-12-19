@@ -24,6 +24,10 @@ const SettingDef SETTING_DEFS[] = {
   {"tripMs",    "Hard trip: for (ms)",                 "Contact",   &S.tripMs,      50, 1000, 10},
   {"vmotMin",   "Stop shoulders below VMOT (V)",       "Safety",    &S.vmotMin,     3.5f, 6.5f, 0.1f},
   {"bootHome",  "Home everything at boot (1 = yes)",   "Safety",    &S.bootHome,    0, 1, 1},
+  {"elMinR",    "Right elbow: out (home) limit",       "Elbows",    &S.elMin[0],    ELBOW_HARD_MIN, ELBOW_HARD_MAX_R, 5},
+  {"elMaxR",    "Right elbow: in limit",               "Elbows",    &S.elMax[0],    ELBOW_HARD_MIN, ELBOW_HARD_MAX_R, 5},
+  {"elMinL",    "Left elbow: out (home) limit",        "Elbows",    &S.elMin[1],    ELBOW_HARD_MIN, ELBOW_HARD_MAX_L, 5},
+  {"elMaxL",    "Left elbow: in limit",                "Elbows",    &S.elMax[1],    ELBOW_HARD_MIN, ELBOW_HARD_MAX_L, 5},
   {"eyeTol",    "Eye go-to tolerance (degrees)",       "Eyes",      &S.eyeTol,      0.5f, 5, 0.1f},
 };
 const int SETTING_COUNT = sizeof SETTING_DEFS / sizeof SETTING_DEFS[0];

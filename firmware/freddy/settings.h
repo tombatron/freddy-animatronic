@@ -2,6 +2,7 @@
 // can list, show and change them without knowing each one.
 #pragma once
 #include <Arduino.h>
+#include "config.h"
 
 struct Settings {
   // shoulders (index 0 = right, 1 = left)
@@ -21,7 +22,9 @@ struct Settings {
   float vmotMin      = 4.5f;           // stop the shoulders if the motor rail stays below this
   float bootHome     = 1;              // 1 = home everything at boot
   float homeAfterMs  = 0;              // after the home switch closes while lowering: stop this long after it (0 = at contact)
-  float swMode       = 1;              // shoulder switches: 0 = none, 1 = rev A bodge, 2 = rev B
+  float swMode       = 1;
+  float elMin[2]     = {ELBOW_MIN_R, ELBOW_MIN_L};   // elbow out (home) end
+  float elMax[2]     = {ELBOW_MAX_R, ELBOW_MAX_L};   // elbow in end              // shoulder switches: 0 = none, 1 = rev A bodge, 2 = rev B
   // eyes
   float eyeTol       = 1.0f;           // a go-to is done within this many degrees
   // eye calibration (set by the calibration sweep)

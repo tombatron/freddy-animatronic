@@ -52,7 +52,7 @@ Each driver owns its hardware, never blocks, and is stepped from `loop()` (or it
 
 ### Elbows (serial, GPIO17/18)
 
-- **Commands:** `to(position, ms)`, clamped to each arm's range (right −700…290, set on the bench in 1.3.6; left −690…−120, set on the bench in 1.3.7: further in, the elbow hits its stop and the servo lets go after ~3 s). Home is −700 on the right and −690 on the left (the left elbow hunts at −700).
+- **Commands:** `to(position, ms)`, clamped to each arm's range using limits that are settings (Settings → Elbows, 1.4.0+), defaulting to right −700…290 and left −690…−120 as found on the bench, and never past each servo's hard range (right −700…350, left −700…550). Past the left's −120 the elbow hits its stop and the servo lets go after ~3 s; the left hunts at −700. Home is −700 on the right and −690 on the left (the left elbow hunts at −700).
 - **Keep-alive:** resend the active command every 1.06 s, as the stock board does.
 - **No feedback.** The page shows the last commanded position. On boot, both are sent home.
 
@@ -230,7 +230,7 @@ Each ends with something that works on Freddy.
 
 | # | Milestone | Done when |
 | --- | --- | --- |
-| 1 | **Core and live control:** drivers, safety, API, Control and Status pages, OTA | Every part moves from a phone; STOP works mid-move; a firmware update installs over WiFi |
+| 1 | **Core and live control:** drivers, safety, API, Control and Status pages, OTA | Every part moves from a phone; STOP works mid-move; a firmware update installs over WiFi. **Done (Dec 19, 2026, firmware 1.4.0)** |
 | 2 | **Shows:** engine, JSON shows, the stock show, triggers and modes | The PIR fires the recreated stock show, and it ends with Freddy at rest |
 | 3 | **Sound:** clips, the stream endpoint, sound steps in shows | A show plays a clip at the right moment; a PC script can stream audio |
 | 4 | **Voice:** type-to-speak with presets, save as clip; the voice changer, shown only over HTTPS | Your son types a line and Freddy says it creepily; through the HTTPS name, he talks and Freddy speaks |
@@ -242,6 +242,6 @@ v1 is milestones 1 and 2.
 ## Open questions
 
 1. **The HTTPS box:** decided (Caddy with a Let's Encrypt DNS-challenge certificate on an always-on box). Until the box exists, the voice changer simply doesn't appear.
-2. **Shoulder "up" on rev A:** is a timed lift repeatable enough, or does it drift as the adapter warms up? Milestone 1 will tell; the fallback is lifting by measured current profile.
+2. **Shoulder "up" on rev A:** answered in milestone 1. Timed lifts weren't reliable (lifting current is near stall, so the top can't be sensed by current), so rev A got the limit-switch bodge: the top switch is the real top, and the home switch (which closes above the bottom) slows the lower before contact.
 3. **PIR placement:** the stock PIR only reaches ~1.3 V on motion. Check the false-trigger rate in the real spot before trusting `armed` mode overnight.
 4. **Quiet hours:** should `asleep` switch on automatically at night (from the time over WiFi)?
