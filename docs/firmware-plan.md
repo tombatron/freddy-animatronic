@@ -116,9 +116,17 @@ A show is a **timeline**: a list of steps, each at a time offset from the start,
 
 - `say` steps are rendered to a clip when the show is saved in the builder (see Voice), so a show never needs a phone or PC to run.
 - Every show ends with Freddy at rest (the engine appends a home step if the show doesn't).
-- **The stock show** is rebuilt from the captures (`right_arm_run*.csv`, `left_shoulder.csv`, `head_show.csv`, `right_elbow_uart_9600.txt`): eye sweep for six cycles, then stop at center; the shoulder lifts about 4 s at ~43%, lowers about 2 s at full; the elbow frames and their timing; the LED flicker near the end. It ships as `/shows/stock.json`.
+- **The stock show** ships as `/shows/stock.json`. What it does (as watched, Dec 2026), with timings from the captures (`right_arm_run*.csv`, `left_shoulder.csv`, `head_show.csv`, `right_elbow_uart_9600.txt`):
+  1. Eyes start sweeping and light up.
+  2. The **right shoulder lifts** (about 4 s at ~43%) and the **right elbow comes all the way in** (the right hand holds the prop microphone up to Freddy's mouth; captured frame: go to 200 in 1000 ms).
+  3. Once the right elbow is in, **the creepy voice plays** (the stock audio, recorded from the stock box as a clip).
+  4. While the voice plays, the **left elbow waves**: all the way in and out a few times (left shoulder stays down).
+  5. Both arms **go down together** (elbows home to −700, shoulders lower about 2 s at full); the LEDs flicker near the end; the eyes stop at center.
+  The left elbow's wave positions and timing weren't captured; they're estimated from watching the show and tuned by eye.
 
 ### Triggers and modes
+
+v1 trigger sources: the **web Play button** (the main one for now) and the **PIR** once it's wired up. The trigger jack is supported but nothing is plugged into it yet.
 
 - **Mode:** `armed` (PIR and jack fire shows), `manual` (only the page does anything), `asleep` (nothing; LEDs off). Shown big on the control page.
 - **Trigger mapping** (setting): PIR → a show or `random`; jack → a show; web button → any show.
@@ -172,6 +180,8 @@ After `stream`, binary frames are PCM until `{"cmd": "stream_end"}`.
 
 ## Web pages
 
+**Devices:** an iPad (Safari) and a PC. The pages are laid out for an iPad first (touch targets, landscape and portrait), and work on a PC. Safari rules designed in from the start: browser audio (voice previews, mic) only starts after a tap, so the voice panels begin with a "Tap to enable sound" step; no hover-only controls.
+
 All of them use Turbo over the WebSocket, as `freddy_head_web` does: cards pushed only when they change, and Turbo loaded from a CDN with a fallback.
 
 1. **Control** (the default, built for a phone and a kid): a big mode switch; STOP; arm up/down for each side; elbow sliders; five eye buttons; LED effects; a sound board of clip buttons; a "say something" box; and a list of shows with Play buttons.
@@ -179,6 +189,11 @@ All of them use Turbo over the WebSocket, as `freddy_head_web` does: cards pushe
 3. **Sounds:** upload WAV clips (converted to 16 kHz mono in the browser on upload), play, rename, delete; the type-to-speak and voice changer panels; a storage meter.
 4. **Settings (PIN):** triggers, cooldown, volume, the shoulder lift time and duty plus a "find home" test, eye calibration, elbow ranges, WiFi, firmware update.
 5. **Status:** live readings (VMOT, currents, inputs, the angle sensor, faults) and a log.
+
+## Network
+
+- **No DHCP reservation** on the router, so Freddy's IP can change. Nothing depends on a fixed IP: the `.local` redirect uses whatever the current IP is, the Status page and the serial monitor show it, and bookmarks should use `freddy.local` (which then redirects).
+- **The future HTTPS box** proxies to `freddy.local`, not an IP (Caddy on Linux resolves `.local` names with Avahi), so an IP change doesn't break it. If that proves unreliable, Freddy can also announce its IP to the box.
 
 ## Storage
 
