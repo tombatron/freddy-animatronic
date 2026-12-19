@@ -23,7 +23,7 @@ struct Sh {
   int in1, in2, cs, swHome, swTop;
   bool home = false, top = false;    // debounced switch states
   uint8_t homeN = 0, topN = 0;       // consecutive samples disagreeing with the state
-  bool topWarned = false, bothWarned = false;
+  bool topWarned = false, bothWarned = false, homeOpenLogged = false;
   Phase phase = IDLE;
   float pos = 0;                     // estimate
   bool homed = false;
@@ -52,6 +52,7 @@ static void halt(Sh &s) {
 static void run(Sh &s, Phase p, int dir, float pct, bool softStart) {
   uint32_t now = millis();
   bool fresh = s.phase == IDLE || s.dir != dir;
+  if (dir > 0 && (s.phase == IDLE || s.dir != dir)) s.homeOpenLogged = false;
   s.phase = p; s.dir = dir; s.dutyGoal = pct;
   if (fresh) { s.duty = softStart ? 0 : pct; s.startAt = now; s.peak = 0; }
   else s.duty = pct;
@@ -251,11 +252,15 @@ static void stepOne(int side, uint32_t now) {
       }
       return;
     }
-    // the home switch must open once a raise is under way
-    if (s.dir > 0 && s.home && running0 > 1500) {
+    // the home switch must open well before the top (its cam keeps it closed for a while)
+    if (s.dir > 0 && s.home && running0 > max(3000.0f, S.liftMs[side] * 0.75f)) {
       halt(s); s.homed = false;
-      fault(shName(side), "home switch still closed after raising 1.5 s: check the switch wiring");
+      fault(shName(side), "home switch still closed after raising %.1f s: check the switch wiring", running0 / 1000.0f);
       return;
+    }
+    if (s.dir > 0 && !s.home && !s.homeOpenLogged) {
+      s.homeOpenLogged = true;
+      logf("%s: home switch opened %.2f s into the raise", shName(side), running0 / 1000.0f);
     }
   }
 
