@@ -88,7 +88,7 @@ static void swRead(Sh &s) {           // every 5 ms; 4 agreeing samples = 20 ms 
   s.topN = t != s.top ? s.topN + 1 : 0;    if (s.topN >= 4) { s.top = t; s.topN = 0; }
 }
 
-static const char *shName(int side) { return shName(side); }
+static const char *shName(int side) { return side == LEFT ? "left shoulder" : "right shoulder"; }
 
 float shoulderAmpsRaw(int side) { return analogReadMilliVolts(sh[side].cs) / CS_MV_PER_A; }
 
