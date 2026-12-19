@@ -23,7 +23,7 @@ struct Sh {
   int in1, in2, cs, swHome, swTop;
   bool home = false, top = false;    // debounced switch states
   uint8_t homeN = 0, topN = 0;       // consecutive samples disagreeing with the state
-  bool topWarned = false;
+  bool topWarned = false, bothWarned = false;
   Phase phase = IDLE;
   float pos = 0;                     // estimate
   bool homed = false;
@@ -205,11 +205,12 @@ static void stepOne(int side, uint32_t now) {
   s.amps += (a - s.amps) * 0.2f;
   if (side == RIGHT) swPins();       // follows the setting
   swRead(s);
-  if (swOn() && s.home && s.top) {   // can't both be closed: wiring fault
+  if (swOn() && s.home && s.top) {   // can't both be closed: wiring fault (reported once)
     if (s.phase != IDLE) { halt(s); s.homed = false; }
-    fault(shName(side), "home and top switches both closed: check the switch wiring");
+    if (!s.bothWarned) { s.bothWarned = true; fault(shName(side), "home and top switches both closed: check the switch wiring"); }
     return;
   }
+  s.bothWarned = false;
   if (s.phase == IDLE) return;
   if (a > s.peak) s.peak = a;
 
