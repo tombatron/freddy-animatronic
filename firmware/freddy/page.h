@@ -1,0 +1,234 @@
+// The web page: Control, Status and Settings tabs. Plain JavaScript over the /api WebSocket
+// (the same JSON API the PC will use), so there's one way to drive Freddy.
+#pragma once
+
+const char PAGE_HTML[] = R"rawliteral(<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Freddy</title>
+<style>
+:root{--bg:#f5f2ec;--card:#fff;--ink:#1d1b18;--mute:#6d665c;--line:#e2dccf;--accent:#c2410c;--accent-ink:#fff;
+  --ok:#15803d;--bad:#c62828;--bad-soft:#fde4e4;--track:#ece6da;--fill:#c2410c}
+@media (prefers-color-scheme:dark){:root{--bg:#121110;--card:#1e1c19;--ink:#eeeae3;--mute:#a39b8e;--line:#34302a;
+  --accent:#fb923c;--accent-ink:#1a0f06;--ok:#4ade80;--bad:#ff6b6b;--bad-soft:#3a1717;--track:#2a2723;--fill:#fb923c}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);
+  padding:10px max(16px,env(safe-area-inset-left)) 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:20px;margin:0}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bad);display:inline-block}
+.dot.on{background:var(--ok)}
+nav{display:flex;gap:4px;margin-left:auto}
+nav button{border:0;background:none;color:var(--mute);font-family:inherit;font-weight:600;font-size:15px;padding:8px 12px;border-radius:8px}
+nav button.sel{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+#stop{background:var(--bad);color:#fff;border:0;border-radius:12px;font-family:inherit;font-weight:800;font-size:18px;padding:12px 22px;letter-spacing:.06em}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin:0 0 12px}
+.arms{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.arm h3{margin:0 0 8px;font-size:17px}
+.btn{display:inline-flex;justify-content:center;align-items:center;min-height:48px;padding:0 16px;border-radius:12px;
+  border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-weight:600;font-size:16px;cursor:pointer}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.sel{outline:3px solid var(--accent);outline-offset:-3px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.row .btn{flex:1}
+.bar{height:10px;border-radius:5px;background:var(--track);overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;background:var(--fill);width:0;transition:width .15s}
+.sub{font-size:13px;color:var(--mute)}
+input[type=range]{width:100%;height:44px;accent-color:var(--accent)}
+.eyes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.track{position:relative;height:28px;border-radius:14px;background:var(--track);margin:12px 0 4px}
+.track i{position:absolute;top:4px;width:20px;height:20px;border-radius:50%;background:var(--fill);transform:translateX(-50%);transition:left .1s}
+#faults{display:none;background:var(--bad-soft);border:1px solid var(--bad);color:var(--ink);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+#faults b{color:var(--bad)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.show{opacity:.92}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td{padding:6px 4px;border-bottom:1px solid var(--line)}
+td:first-child{color:var(--mute)}
+#log{font:12px/1.5 ui-monospace,monospace;max-height:340px;overflow:auto;margin:0;padding:0;list-style:none}
+#log li.f{color:var(--bad)}
+.set{display:grid;grid-template-columns:1fr 120px;gap:8px;align-items:center;margin:6px 0}
+.set input{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.hide{display:none!important}
+@media (max-width:640px){.arms{grid-template-columns:1fr}nav{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Freddy</h1><span class="dot" id="conn" title="connection"></span><span class="sub" id="ver"></span>
+  <nav><button data-tab="control" class="sel">Control</button><button data-tab="status">Status</button><button data-tab="settings">Settings</button></nav>
+  <button id="stop">STOP</button>
+</header>
+<main>
+<div id="faults"><b>Fault</b> <span id="faultText"></span> <button class="btn" id="clearFaults" style="min-height:36px;margin-left:8px">Clear</button></div>
+
+<section id="tab-control" class="grid">
+  <div class="card" style="grid-column:1/-1">
+    <h2>Arms <span class="sub" style="text-transform:none;letter-spacing:0">(as you face him)</span></h2>
+    <div class="arms">
+      <div class="arm" data-side="R"><h3>Freddy's right</h3>
+        <div class="row"><button class="btn primary" data-sh="up">Raise</button><button class="btn" data-sh="down">Lower</button></div>
+        <div class="bar"><i></i></div><div class="sub sh-text">&nbsp;</div>
+        <div class="sub" style="margin-top:12px">Elbow <span class="el-val"></span></div>
+        <input type="range" class="el" step="10">
+        <div class="row"><button class="btn" data-el="home">Elbow out</button><button class="btn" data-el="in">Elbow in</button></div>
+      </div>
+      <div class="arm" data-side="L"><h3>Freddy's left</h3>
+        <div class="row"><button class="btn primary" data-sh="up">Raise</button><button class="btn" data-sh="down">Lower</button></div>
+        <div class="bar"><i></i></div><div class="sub sh-text">&nbsp;</div>
+        <div class="sub" style="margin-top:12px">Elbow <span class="el-val"></span></div>
+        <input type="range" class="el" step="10">
+        <div class="row"><button class="btn" data-el="home">Elbow out</button><button class="btn" data-el="in">Elbow in</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Eyes</h2>
+    <div class="eyes">
+      <button class="btn" data-eye="-100">&#9664;&#9664;</button><button class="btn" data-eye="-50">&#9664;</button>
+      <button class="btn" data-eye="0">&#9679;</button><button class="btn" data-eye="50">&#9654;</button><button class="btn" data-eye="100">&#9654;&#9654;</button>
+    </div>
+    <div class="track"><i id="eyeDot" style="left:50%"></i></div>
+    <div class="sub" id="eyeText">&nbsp;</div>
+    <div class="row"><button class="btn" id="sweep">Sweep</button></div>
+  </div>
+  <div class="card">
+    <h2>Eye lights</h2>
+    <div class="row" id="ledFx">
+      <button class="btn" data-fx="off">Off</button><button class="btn" data-fx="steady">On</button><button class="btn" data-fx="breathe">Breathe</button>
+      <button class="btn" data-fx="flicker">Flicker</button><button class="btn" data-fx="stock_flicker">Strobe</button>
+    </div>
+    <div class="sub">Brightness <span id="ledVal"></span></div>
+    <input type="range" id="ledLevel" min="0" max="100" step="5">
+  </div>
+  <div class="card">
+    <h2>Everything</h2>
+    <div class="row"><button class="btn primary" id="homeAll">Home everything</button></div>
+    <div class="sub">Elbows out, arms down until they touch, eyes to center.</div>
+  </div>
+</section>
+
+<section id="tab-status" class="grid hide">
+  <div class="card"><h2>Readings</h2><table id="readings"></table></div>
+  <div class="card"><h2>Log</h2><ul id="log"></ul></div>
+</section>
+
+<section id="tab-settings" class="hide">
+  <div class="card" id="lockCard" style="max-width:420px">
+    <h2>Settings are locked</h2>
+    <div class="set"><input id="pinIn" type="password" inputmode="numeric" placeholder="PIN"><button class="btn primary" id="unlock">Unlock</button></div>
+  </div>
+  <div id="settingsBody" class="grid hide">
+    <div class="card"><h2>Eyes</h2>
+      <div class="row"><button class="btn primary" id="calib">Calibrate</button><button class="btn" id="swap">Swap left/right</button></div>
+      <div class="sub">Calibrate runs the cam disc about 1.5 turns and finds full left, full right and center.</div>
+    </div>
+    <div class="card" id="setCard"><h2>Tuning</h2><div id="setList"></div>
+      <div class="row"><button class="btn" id="resetSet">Reset to defaults</button></div></div>
+    <div class="card"><h2>PIN</h2>
+      <div class="set"><input id="newPin" type="password" inputmode="numeric" placeholder="New PIN (4-8)"><button class="btn" id="setPin">Change</button></div></div>
+    <div class="card"><h2>Firmware update</h2>
+      <div class="sub">Pick the .bin from Arduino IDE: Sketch &gt; Export Compiled Binary.</div>
+      <div class="row"><input type="file" id="fw" accept=".bin"></div>
+      <div class="row"><button class="btn primary" id="upload">Upload</button></div>
+      <div class="bar"><i id="fwBar"></i></div><div class="sub" id="fwText">&nbsp;</div></div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let ws, nextId=1, st=null, pin='', unlocked=false, lastSeq=0, dragging=null;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e.t);e.t=setTimeout(()=>e.classList.remove('show'),2500)}
+function send(o){if(!ws||ws.readyState!==1){toast('Not connected');return}o.id=nextId++;ws.send(JSON.stringify(o))}
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api');
+  ws.onopen=()=>{$('#conn').classList.add('on');if(unlocked&&pin)send({cmd:'unlock',pin})};
+  ws.onclose=()=>{$('#conn').classList.remove('on');setTimeout(connect,1500)};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.evt==='state')render(m);
+    else if(m.evt==='log')addLog(m.lines);
+    else if(m.evt==='settings')renderSettings(m.defs);
+    else if(m.evt==='error')toast(m.msg||'Error');
+    else if(m.evt==='ack'&&m.msg==='unlocked'){unlocked=true;$('#lockCard').classList.add('hide');$('#settingsBody').classList.remove('hide');send({cmd:'settings'})}
+  };
+}
+connect();
+
+// tabs
+$$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.toggle('sel',x===b));
+  $$('main>section').forEach(s=>s.classList.toggle('hide',s.id!=='tab-'+b.dataset.tab));
+  if(b.dataset.tab==='settings'&&unlocked)send({cmd:'settings'})});
+
+// controls
+$('#stop').onclick=()=>send({cmd:'stop'});
+$('#homeAll').onclick=()=>send({cmd:'home'});
+$('#clearFaults').onclick=()=>send({cmd:'clear_faults'});
+$$('.arm').forEach(a=>{const side=a.dataset.side;
+  a.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>send({cmd:'shoulder',side,to:b.dataset.sh}));
+  const r=a.querySelector('.el');
+  r.oninput=()=>{dragging=r;a.querySelector('.el-val').textContent=r.value};
+  r.onchange=()=>{dragging=null;send({cmd:'elbow',side,pos:+r.value})};
+  a.querySelector('[data-el=home]').onclick=()=>send({cmd:'elbow',side,pos:-700});
+  a.querySelector('[data-el=in]').onclick=()=>send({cmd:'elbow',side,pos:st?st.elbows[side].max:200});
+});
+$$('[data-eye]').forEach(b=>b.onclick=()=>send({cmd:'eyes',to:+b.dataset.eye}));
+$('#sweep').onclick=()=>send({cmd:'eyes',sweep:!(st&&st.eyes.phase==='sweeping')});
+$$('[data-fx]').forEach(b=>b.onclick=()=>send({cmd:'leds',effect:b.dataset.fx,level:+$('#ledLevel').value||80}));
+$('#ledLevel').oninput=()=>{dragging=$('#ledLevel');$('#ledVal').textContent=$('#ledLevel').value+'%'};
+$('#ledLevel').onchange=()=>{dragging=null;send({cmd:'leds',level:+$('#ledLevel').value})};
+
+function render(m){st=m;$('#ver').textContent='v'+m.ver;
+  for(const side of ['R','L']){const a=$(`.arm[data-side=${side}]`),s=m.shoulders[side],e=m.elbows[side];
+    a.querySelector('.bar i').style.width=(s.pos*100)+'%';
+    a.querySelector('.sh-text').textContent=(s.homed?'':'position unknown \u00b7 ')+s.phase+(s.phase!=='idle'?' \u00b7 '+s.amps.toFixed(2)+' A':'');
+    const r=a.querySelector('.el');r.min=-700;r.max=e.max;if(dragging!==r){r.value=e.pos;a.querySelector('.el-val').textContent=e.pos}}
+  const ey=m.eyes;$('#eyeDot').style.left=(50+ey.pct/2)+'%';
+  $('#eyeText').textContent=!ey.sensor?'No angle sensor':!ey.magnet?'Sensor sees no magnet':!ey.cal?'Not calibrated (Settings)':ey.phase;
+  $('#sweep').classList.toggle('sel',ey.phase==='sweeping');
+  $$('[data-fx]').forEach(b=>b.classList.toggle('sel',b.dataset.fx===m.leds.effect));
+  if(dragging!==$('#ledLevel')){$('#ledLevel').value=m.leds.level;$('#ledVal').textContent=m.leds.level+'%'}
+  const f=m.faults||[];$('#faults').style.display=f.length?'block':'none';
+  $('#faultText').textContent=f.map(x=>x.what+': '+x.why).join(' \u00b7 ');
+  const rows=[['Motor rail',m.vmot.toFixed(1)+' V'],
+    ['Right shoulder',`${m.shoulders.R.phase}, pos ${m.shoulders.R.pos.toFixed(2)}${m.shoulders.R.homed?'':' (unknown)'}, ${m.shoulders.R.amps.toFixed(2)} A, peak ${m.shoulders.R.peak.toFixed(2)} A`],
+    ['Left shoulder',`${m.shoulders.L.phase}, pos ${m.shoulders.L.pos.toFixed(2)}${m.shoulders.L.homed?'':' (unknown)'}, ${m.shoulders.L.amps.toFixed(2)} A, peak ${m.shoulders.L.peak.toFixed(2)} A`],
+    ['Elbows',`right ${m.elbows.R.pos}, left ${m.elbows.L.pos}`],
+    ['Eyes',`${ey.sensor?'sensor ok':'no sensor'}, ${ey.magnet?'magnet ok':'no magnet'}, ${ey.cal?'calibrated':'not calibrated'}, ${ey.angle.toFixed(1)}\u00b0, ${ey.pct}%`],
+    ['PIR',`${m.inputs.pir?'MOTION':'idle'} (${m.inputs.pirMv} mV)`],['Trigger',m.inputs.trig?'PRESSED':'idle'],
+    ['WiFi',m.ip+(m.rssi?` (${m.rssi} dBm)`:' (access point)')],['Firmware','v'+m.ver+(m.booted?'':' (starting up)')]];
+  $('#readings').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+}
+function addLog(lines){const ul=$('#log');for(const l of lines){if(l.seq<=lastSeq)continue;lastSeq=l.seq;
+  const li=document.createElement('li');if(l.fault)li.className='f';li.textContent=(l.ms/1000).toFixed(1)+'s  '+l.text;ul.prepend(li)}
+  while(ul.children.length>80)ul.lastChild.remove()}
+
+// settings
+$('#unlock').onclick=()=>{pin=$('#pinIn').value;send({cmd:'unlock',pin})};
+$('#pinIn').onkeydown=e=>{if(e.key==='Enter')$('#unlock').click()};
+$('#calib').onclick=()=>send({cmd:'eyes_calibrate'});
+$('#swap').onclick=()=>send({cmd:'eyes_swap'});
+$('#resetSet').onclick=()=>{if(confirm('Reset all tuning to defaults?')){send({cmd:'settings_reset'});setTimeout(()=>send({cmd:'settings'}),300)}};
+$('#setPin').onclick=()=>{const n=$('#newPin').value;send({cmd:'pin',new:n});pin=n;$('#newPin').value=''};
+function renderSettings(defs){let h='',g='';for(const d of defs){if(d.group!==g){g=d.group;h+=`<div class="sub" style="margin-top:12px;font-weight:600">${g}</div>`}
+  h+=`<label class="set"><span>${d.label}</span><input type="number" data-key="${d.key}" value="${+d.value.toFixed(3)}" min="${d.min}" max="${d.max}" step="${d.step}"></label>`}
+  $('#setList').innerHTML=h;
+  $$('#setList input').forEach(i=>i.onchange=()=>send({cmd:'set',key:i.dataset.key,value:+i.value}))}
+$('#upload').onclick=()=>{const f=$('#fw').files[0];if(!f){toast('Pick a .bin first');return}
+  const x=new XMLHttpRequest();x.open('POST','/update');x.setRequestHeader('X-PIN',pin);
+  x.upload.onprogress=e=>{if(e.lengthComputable){$('#fwBar').style.width=(100*e.loaded/e.total)+'%';$('#fwText').textContent=Math.round(100*e.loaded/e.total)+'%'}};
+  x.onload=()=>{$('#fwText').textContent=x.status===200?'Done: Freddy is restarting':'Failed: '+x.responseText};
+  x.onerror=()=>{$('#fwText').textContent='Upload failed'};
+  const fd=new FormData();fd.append('firmware',f);x.send(fd)};
+</script>
+</body>
+</html>
+)rawliteral";

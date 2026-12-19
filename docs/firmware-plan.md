@@ -182,7 +182,7 @@ After `stream`, binary frames are PCM until `{"cmd": "stream_end"}`.
 
 **Devices:** an iPad (Safari) and a PC. The pages are laid out for an iPad first (touch targets, landscape and portrait), and work on a PC. Safari rules designed in from the start: browser audio (voice previews, mic) only starts after a tap, so the voice panels begin with a "Tap to enable sound" step; no hover-only controls.
 
-All of them use Turbo over the WebSocket, as `freddy_head_web` does: cards pushed only when they change, and Turbo loaded from a CDN with a fallback.
+One page with tabs, in plain JavaScript over the same `/api` WebSocket the PC uses (rather than Turbo, as `freddy_head_web` did: one protocol for page and PC). State is pushed only when it changes. No CDN, so it works with no internet. Built in milestone 1: Control, Status, and Settings (tuning, eye calibration, PIN, firmware upload).
 
 1. **Control** (the default, built for a phone and a kid): a big mode switch; STOP; arm up/down for each side; elbow sliders; five eye buttons; LED effects; a sound board of clip buttons; a "say something" box; and a list of shows with Play buttons.
 2. **Show builder:** a timeline with one lane per part (left arm, right arm, eyes, LEDs, sound). Tap to add a step, drag to move it, then Play to preview on Freddy and Save. "Record" mode is a later extra: drive Freddy live and keep what you did.

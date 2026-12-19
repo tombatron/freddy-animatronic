@@ -1,0 +1,22 @@
+// The API: JSON commands in, JSON state out. The web pages use it, and so will the PC.
+// Every way of moving Freddy goes through apiCommand(), so the safety rules live in one place.
+//
+// Commands (each may carry "id"; the reply echoes it as {"evt":"ack"} or {"evt":"error"}):
+//   {"cmd":"stop"}
+//   {"cmd":"home"}                                       everything home
+//   {"cmd":"shoulder","side":"L|R|both","to":"up|down|home|0..1"}
+//   {"cmd":"elbow","side":"L|R","pos":-700..550,"ms":200..5000}
+//   {"cmd":"eyes","to":-100..100}  {"cmd":"eyes","sweep":true|false}
+//   {"cmd":"leds","effect":"off|steady|breathe|flicker|stock_flicker","level":0..100}
+//   {"cmd":"clear_faults"}
+//   {"cmd":"unlock","pin":"...."}                        unlocks the settings commands for this connection
+//   {"cmd":"settings"}  {"cmd":"set","key":"...","value":n}  {"cmd":"settings_reset"}
+//   {"cmd":"pin","new":"...."}  {"cmd":"eyes_calibrate"}  {"cmd":"eyes_swap"}
+// Events out: {"evt":"state",...} pushed on change, {"evt":"log","lines":[...]}, {"evt":"settings",...}
+#pragma once
+#include <Arduino.h>
+
+// Runs one command. unlocked: this connection entered the PIN (the call may set it).
+String apiCommand(const char *json, bool &unlocked);
+String apiState();
+String apiSettings();
