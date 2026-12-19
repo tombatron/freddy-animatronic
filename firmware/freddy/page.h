@@ -128,7 +128,7 @@ td:first-child{color:var(--mute)}
   <div id="settingsBody" class="grid hide">
     <div class="card"><h2>Arms</h2>
       <div class="row"><button class="btn primary" data-armcal="R">Calibrate right</button><button class="btn primary" data-armcal="L">Calibrate left</button></div>
-      <div class="sub">Finds the bottom, then times a full lift and a full lower, touching each end stop gently. About 10 seconds. Keep a hand near STOP the first time.</div>
+      <div class="sub">Finds the bottom, raises for the arm's raise time, then times how long lowering takes. Set the raise time first (it decides how high Raise goes). Keep a hand near STOP the first time.</div>
     </div>
     <div class="card"><h2>Eyes</h2>
       <div class="row"><button class="btn primary" id="calib">Calibrate</button><button class="btn" id="swap">Swap left/right</button></div>

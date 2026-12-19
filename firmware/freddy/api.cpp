@@ -50,7 +50,7 @@ String apiCommand(const char *json, bool &unlocked) {
       if (to.is<float>()) shoulderTo(s, to.as<float>());
       else {
         const char *t = to | "";
-        if (!strcmp(t, "up")) shoulderTo(s, S.raiseTo);
+        if (!strcmp(t, "up")) shoulderTo(s, 1);
         else if (!strcmp(t, "down")) shoulderTo(s, 0);
         else if (!strcmp(t, "home")) shoulderHome(s);
         else if (!strcmp(t, "stop")) shoulderStop(s);

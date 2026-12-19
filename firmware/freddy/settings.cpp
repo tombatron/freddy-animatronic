@@ -5,12 +5,11 @@ Settings S;
 static Preferences prefs;
 
 const SettingDef SETTING_DEFS[] = {
-  {"liftMsR",   "Right arm: lift time (ms)",           "Shoulders", &S.liftMs[0],   500, 10000, 100},
-  {"liftMsL",   "Left arm: lift time (ms)",            "Shoulders", &S.liftMs[1],   500, 10000, 100},
-  {"lowerMsR",  "Right arm: lower time (ms)",          "Shoulders", &S.lowerMs[0],  500, 10000, 100},
-  {"lowerMsL",  "Left arm: lower time (ms)",           "Shoulders", &S.lowerMs[1],  500, 10000, 100},
+  {"liftMsR",   "Right arm: raise time (ms), sets how high", "Shoulders", &S.liftMs[0], 500, 10000, 100},
+  {"liftMsL",   "Left arm: raise time (ms), sets how high",  "Shoulders", &S.liftMs[1], 500, 10000, 100},
+  {"lowerMsR",  "Right arm: lower time (ms), measured", "Shoulders", &S.lowerMs[0],  500, 10000, 100},
+  {"lowerMsL",  "Left arm: lower time (ms), measured",  "Shoulders", &S.lowerMs[1],  500, 10000, 100},
   {"liftPct",   "Lift power (%)",                      "Shoulders", &S.liftPct,     20, 100, 1},
-  {"raiseTo",   "Raise goes this far up (0-1)",        "Shoulders", &S.raiseTo,     0.3f, 1, 0.05f},
   {"lowerPct",  "Lower power (%)",                     "Shoulders", &S.lowerPct,    20, 100, 1},
   {"apprAt",    "Gentle approach below position",      "Shoulders", &S.approachAt,  0.05f, 0.8f, 0.05f},
   {"apprPct",   "Approach and homing power (%)",       "Shoulders", &S.approachPct, 15, 60, 1},
@@ -18,7 +17,7 @@ const SettingDef SETTING_DEFS[] = {
   {"cRatio",    "Contact: current x baseline",         "Contact",   &S.contactRatio, 1.1f, 4, 0.1f},
   {"cDelta",    "Contact: amps above baseline",        "Contact",   &S.contactDelta, 0.1f, 2, 0.05f},
   {"cMs",       "Contact: for (ms)",                   "Contact",   &S.contactMs,   5, 300, 5},
-  {"cAbs",      "Contact: early-approach amps",        "Contact",   &S.contactAbsA, 0.3f, 3, 0.05f},
+  {"cAbsF",     "Contact (slow): fraction of stall current", "Contact", &S.contactAbsA, 0.2f, 1, 0.05f},
   {"tripA",     "Hard trip (A)",                       "Contact",   &S.tripA,       1, 3.5f, 0.1f},
   {"tripMs",    "Hard trip: for (ms)",                 "Contact",   &S.tripMs,      50, 1000, 10},
   {"vmotMin",   "Stop shoulders below VMOT (V)",       "Safety",    &S.vmotMin,     3.5f, 6.5f, 0.1f},

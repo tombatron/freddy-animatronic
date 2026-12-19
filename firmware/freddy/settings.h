@@ -5,10 +5,9 @@
 
 struct Settings {
   // shoulders (index 0 = right, 1 = left)
-  float liftMs[2]    = {4000, 4000};   // bottom to top at liftPct (set by the arm calibration)
-  float lowerMs[2]   = {2800, 2800};   // top to bottom at lowerPct (set by the arm calibration)
+  float liftMs[2]    = {4000, 4000};   // how long Raise drives up at liftPct: this sets how high "up" is
+  float lowerMs[2]   = {2800, 2800};   // from "up" to the bottom at lowerPct (measured by the arm calibration)
   float liftPct      = 55;             // duty while lifting
-  float raiseTo      = 0.9f;           // "Raise" stops this far up the calibrated travel (1 = the top stop)
   float lowerPct     = 70;             // duty while lowering, until the final approach
   float approachAt   = 0.25f;          // switch to the gentle final approach below this estimated position
   float approachPct  = 35;             // duty for the final approach and for homing
@@ -16,7 +15,7 @@ struct Settings {
   float contactRatio = 1.6f;           // contact = current above baseline x this ...
   float contactDelta = 0.4f;           // ... and at least this many amps above it ...
   float contactMs    = 30;             // ... for this long
-  float contactAbsA  = 1.0f;           // during the approach's first moments (no baseline yet): contact above this
+  float contactAbsA  = 0.6f;           // slow phases: contact above this fraction of the expected stall current
   float tripA        = 2.5f;           // hard trip: sustained above this ...
   float tripMs       = 250;            // ... for this long
   float vmotMin      = 4.5f;           // stop the shoulders if the motor rail stays below this
