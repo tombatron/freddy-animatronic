@@ -128,11 +128,9 @@ Freddy only plays clips and streams. The voice features run in the page and send
 
 - **Type to speak:** **eSpeak-ng compiled to WebAssembly** turns the text into audio in the browser (about 1–2 MB, served from Freddy's flash so it works offline). Its own pitch and speed settings plus a **WebAudio effects chain** make it scary. Presets: `creepy` (low pitch, slow, reverb), `robot` (ring modulator), `demon` (pitch down plus distortion). The result streams to Freddy, with a "save as clip" button.
 - **Voice changer:** the phone's mic goes through the same effects and streams to Freddy. Expect about a quarter to half a second of lag, so it's walkie-talkie style.
-  - **Catch:** browsers only allow the microphone on secure pages (HTTPS or localhost), and Freddy's page is plain HTTP on the home network. Options, to pick before milestone 4:
-    1. HTTPS on Freddy with a self-signed certificate (one "not secure" warning to accept per device; the async web server needs a TLS-capable fork);
-    2. the voice changer lives in the PC companion (localhost counts as secure);
-    3. a browser flag on one phone (Chrome's "insecure origins treated as secure").
-  - Type-to-speak isn't affected; it needs no mic.
+  - **It only exists over HTTPS.** Browsers only allow the microphone on secure pages, and Freddy itself serves plain HTTP. So the page treats HTTPS as a feature flag: it checks `window.isSecureContext && navigator.mediaDevices?.getUserMedia`, and if that's false the voice changer **isn't shown at all** (no greyed-out button, no error). Everything else, type-to-speak included, works over plain HTTP.
+  - **How HTTPS arrives:** an always-on box (Raspberry Pi, NAS or PC, still to come) runs **Caddy** in front of Freddy. Caddy gets a Let's Encrypt certificate for a name on the domain (for example `freddy.home.<domain>`) through the **DNS challenge**, so nothing is exposed to the internet, renews it automatically, and forwards everything (WebSockets included) to Freddy over HTTP. Point that name at the box's local IP, with a router DNS override if the router blocks public names that resolve to local addresses. Freddy's firmware doesn't change; the same page just gains the voice changer when it's opened through the HTTPS name.
+  - **The freddy.local redirect** only fires when the page is reached as `freddy.local` (send the browser to the IP). Requests arriving through the proxy are never redirected, or they'd drop back to HTTP.
 - **Later, on the PC:** natural voices with **Piper** (a local, free text-to-speech engine) and the same effects, sent through the API's audio stream. Nothing changes on Freddy.
 
 ## API
@@ -217,7 +215,7 @@ Each ends with something that works on Freddy.
 | 1 | **Core and live control:** drivers, safety, API, Control and Status pages, OTA | Every part moves from a phone; STOP works mid-move; a firmware update installs over WiFi |
 | 2 | **Shows:** engine, JSON shows, the stock show, triggers and modes | The PIR fires the recreated stock show, and it ends with Freddy at rest |
 | 3 | **Sound:** clips, the stream endpoint, sound steps in shows | A show plays a clip at the right moment; a PC script can stream audio |
-| 4 | **Voice:** type-to-speak with presets, save as clip; the voice changer (after the HTTPS decision) | Your son types a line and Freddy says it creepily |
+| 4 | **Voice:** type-to-speak with presets, save as clip; the voice changer, shown only over HTTPS | Your son types a line and Freddy says it creepily; through the HTTPS name, he talks and Freddy speaks |
 | 5 | **Show builder** | A new show made entirely on a phone plays from the PIR |
 | 6 | **PC side** (whenever): AI reactions, Piper voices, camera | — |
 
@@ -225,7 +223,7 @@ v1 is milestones 1 and 2.
 
 ## Open questions
 
-1. **Voice changer and HTTPS:** which of the three options? (Not needed until milestone 4.)
+1. **The HTTPS box:** decided (Caddy with a Let's Encrypt DNS-challenge certificate on an always-on box). Until the box exists, the voice changer simply doesn't appear.
 2. **Shoulder "up" on rev A:** is a timed lift repeatable enough, or does it drift as the adapter warms up? Milestone 1 will tell; the fallback is lifting by measured current profile.
 3. **PIR placement:** the stock PIR only reaches ~1.3 V on motion. Check the false-trigger rate in the real spot before trusting `armed` mode overnight.
 4. **Quiet hours:** should `asleep` switch on automatically at night (from the time over WiFi)?
