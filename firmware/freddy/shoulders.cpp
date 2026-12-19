@@ -20,7 +20,10 @@ static const char *PHASE_NAMES[] = {"idle", "homing", "lifting", "lowering", "ap
 const uint32_t CAL_LIMIT_MS = 15000;
 
 struct Sh {
-  int in1, in2, cs;
+  int in1, in2, cs, swHome, swTop;
+  bool home = false, top = false;    // debounced switch states
+  uint8_t homeN = 0, topN = 0;       // consecutive samples disagreeing with the state
+  bool topWarned = false;
   Phase phase = IDLE;
   float pos = 0;                     // estimate
   bool homed = false;
@@ -57,20 +60,58 @@ static void run(Sh &s, Phase p, int dir, float pct, bool softStart) {
   out(s);
 }
 
+// ---- limit switches ----
+// Rev A bodge: home = white jumpered to red (3V3), so yellow reads HIGH at home (internal
+//   pull-down); top = red shorted to GND at the top, read through 1k on GPIO43/3: LOW = top.
+// Rev B: both switches to GND with 10k pull-ups: LOW = closed.
+static int swModeNow = -1;
+static bool swOn() { return swModeNow > 0; }
+
+static void swPins() {
+  int m = (int)S.swMode;
+  if (m == swModeNow) return;
+  bool first = swModeNow < 0;
+  swModeNow = m;
+  for (auto &s : sh) {
+    s.home = s.top = false; s.homeN = s.topN = 0;
+    if (m == 1) { pinMode(s.swHome, INPUT_PULLDOWN); pinMode(s.swTop, INPUT_PULLUP); }
+    else if (m == 2) { pinMode(s.swHome, INPUT_PULLUP); pinMode(s.swTop, INPUT_PULLUP); }
+  }
+  if (!first) logf("shoulder switches: %s", m == 0 ? "off" : m == 1 ? "rev A bodge" : "rev B");
+}
+
+static void swRead(Sh &s) {           // every 5 ms; 4 agreeing samples = 20 ms debounce
+  if (!swOn()) return;
+  bool h = digitalRead(s.swHome) == (swModeNow == 1 ? HIGH : LOW);
+  bool t = digitalRead(s.swTop) == LOW;
+  s.homeN = h != s.home ? s.homeN + 1 : 0; if (s.homeN >= 4) { s.home = h; s.homeN = 0; }
+  s.topN = t != s.top ? s.topN + 1 : 0;    if (s.topN >= 4) { s.top = t; s.topN = 0; }
+}
+
+static const char *shName(int side) { return shName(side); }
+
 float shoulderAmpsRaw(int side) { return analogReadMilliVolts(sh[side].cs) / CS_MV_PER_A; }
 
 void shouldersBegin() {
   sh[RIGHT].in1 = PIN_SH_R_IN1; sh[RIGHT].in2 = PIN_SH_R_IN2; sh[RIGHT].cs = PIN_CS_R;
   sh[LEFT].in1 = PIN_SH_L_IN1;  sh[LEFT].in2 = PIN_SH_L_IN2;  sh[LEFT].cs = PIN_CS_L;
+  sh[RIGHT].swHome = PIN_SW_SH_R; sh[RIGHT].swTop = PIN_SW_TOP_R;
+  sh[LEFT].swHome = PIN_SW_SH_L;  sh[LEFT].swTop = PIN_SW_TOP_L;
   for (auto &s : sh) {
     ledcAttach(s.in1, 20000, 8);
     ledcAttach(s.in2, 20000, 8);
     halt(s);
   }
+  swPins();
+  delay(30);
+  for (int i = 0; i < 6; i++) { for (auto &s : sh) swRead(s); delay(5); }   // states known before boot homing
 }
+
+static void atBottom(int side, const char *how);
 
 void shoulderHome(int side) {
   Sh &s = sh[side];
+  if (swOn() && s.home) { halt(s); s.homed = false; atBottom(side, "switch"); return; }
   s.homed = false;
   run(s, HOMING, -1, S.approachPct, true);
   logf("%s shoulder: homing", sideName(side));
@@ -94,6 +135,7 @@ void shoulderTo(int side, float target) {
   }
   s.pending = -1;
   s.target = target;
+  if (target >= 1 && swOn() && s.top) { s.pos = 1; return; }
   if (target > s.pos + 0.02f) run(s, LIFT, 1, S.liftPct, true);
   else if (target < s.pos - 0.02f || target == 0) {
     if (target == 0 && s.pos <= S.approachAt) run(s, APPROACH, -1, S.approachPct, true);
@@ -106,7 +148,7 @@ void shouldersStopAll() { shoulderStop(RIGHT); shoulderStop(LEFT); }
 
 ShoulderInfo shoulderInfo(int side) {
   Sh &s = sh[side];
-  return {s.pos, s.homed, s.phase != IDLE, PHASE_NAMES[s.phase], s.amps, s.peak};
+  return {s.pos, s.homed, s.phase != IDLE, PHASE_NAMES[s.phase], s.amps, s.peak, swOn(), s.home, s.top};
 }
 
 // Reached the bottom: position is known again.
@@ -129,15 +171,16 @@ static void contact(int side, float a, uint32_t now) {
       break;
     case CAL_UP:                    // something stopped the raise
       halt(s);
-      fault(side == LEFT ? "left shoulder" : "right shoulder", "calibration: blocked while raising at %.2f A", a);
+      fault(shName(side), "calibration: blocked while raising at %.2f A", a);
       break;
     case CAL_DOWN: {                // at the bottom again: save the lower time, done
       uint32_t t = since(s.startAt, now);
       halt(s);
-      if (t < 500) { s.homed = false; fault(side == LEFT ? "left shoulder" : "right shoulder", "calibration: lower stopped after %.2f s, too soon. Not saved", t / 1000.0f); break; }
+      if (t < 500) { s.homed = false; fault(shName(side), "calibration: lower stopped after %.2f s, too soon. Not saved", t / 1000.0f); break; }
       s.pos = 0; s.homed = true;
       S.lowerMs[side] = t;
       settingsSave();
+      if (swOn()) logf("%s: full raise %.2f s, full lower %.2f s", shName(side), S.liftMs[side] / 1000.0f, t / 1000.0f);
       logf("%s shoulder: lower from up takes %.2f s at %.0f%%. Calibrated.", sideName(side), t / 1000.0f, S.lowerPct);
       break;
     }
@@ -147,7 +190,7 @@ static void contact(int side, float a, uint32_t now) {
     case LIFT:
       halt(s);
       if (s.pos > 0.85f) { s.pos = 1; logf("%s shoulder: hit the top (lift time may be too long)", sideName(side)); }
-      else fault(side == LEFT ? "left shoulder" : "right shoulder", "blocked while lifting at %.2f A", a);
+      else fault(shName(side), "blocked while lifting at %.2f A", a);
       break;
     default: break;
   }
@@ -160,6 +203,13 @@ static void stepOne(int side, uint32_t now) {
   s.lastSample = now;
   float a = shoulderAmpsRaw(side);
   s.amps += (a - s.amps) * 0.2f;
+  if (side == RIGHT) swPins();       // follows the setting
+  swRead(s);
+  if (swOn() && s.home && s.top) {   // can't both be closed: wiring fault
+    if (s.phase != IDLE) { halt(s); s.homed = false; }
+    fault(shName(side), "home and top switches both closed: check the switch wiring");
+    return;
+  }
   if (s.phase == IDLE) return;
   if (a > s.peak) s.peak = a;
 
@@ -179,8 +229,33 @@ static void stepOne(int side, uint32_t now) {
   s.tripFor = a > S.tripA ? s.tripFor + dt : 0;
   if (s.tripFor >= S.tripMs) {
     halt(s); s.homed = false;
-    fault(side == LEFT ? "left shoulder" : "right shoulder", "over current (%.2f A); position unknown, will re-home", a);
+    fault(shName(side), "over current (%.2f A); position unknown, will re-home", a);
     return;
+  }
+
+  // end stop switches
+  uint32_t running0 = since(s.startAt, now);
+  if (swOn()) {
+    if (s.dir < 0 && s.home) {
+      if (s.phase == CAL_DOWN) { contact(side, a, now); return; }       // times the lower
+      if (s.phase == CAL_HOME) { halt(s); s.pos = 0; s.homed = true; s.startAt = now; run(s, CAL_UP, 1, S.liftPct, true); return; }
+      atBottom(side, "switch"); return;
+    }
+    if (s.dir > 0 && s.top) {
+      halt(s); s.pos = 1;
+      if (s.phase == CAL_UP) {
+        if (running0 < 800) { fault(shName(side), "calibration: top switch after %.2f s, too soon. Not saved", running0 / 1000.0f); return; }
+        S.liftMs[side] = running0;
+        run(s, CAL_DOWN, -1, S.lowerPct, true);
+      }
+      return;
+    }
+    // the home switch must open once a raise is under way
+    if (s.dir > 0 && s.home && running0 > 1500) {
+      halt(s); s.homed = false;
+      fault(shName(side), "home switch still closed after raising 1.5 s: check the switch wiring");
+      return;
+    }
   }
 
   // contact detection
@@ -212,27 +287,34 @@ static void stepOne(int side, uint32_t now) {
   uint32_t running = since(s.startAt, now);
   switch (s.phase) {
     case LIFT:
-      if (s.pos >= s.target - 0.005f) { halt(s); if (s.target >= 1) s.pos = 1; }
-      else if (running > S.liftMs[side] * 2.5f) { halt(s); fault(side == LEFT ? "left shoulder" : "right shoulder", "lift took too long"); }
+      if (swOn() && s.target >= 1) {  // drive to the top switch, with a time limit
+        if (running > S.liftMs[side] * 1.5f + 500) {
+          halt(s); s.pos = 1;
+          if (!s.topWarned) { s.topWarned = true; logf("%s: top switch not seen, stopped on time (check the top switch wire)", shName(side)); }
+        }
+      } else if (s.pos >= s.target - 0.005f) { halt(s); if (s.target >= 1) s.pos = 1; }
+      else if (running > S.liftMs[side] * 2.5f) { halt(s); fault(shName(side), "lift took too long"); }
       break;
     case LOWER:
       if (s.target > 0 && s.pos <= s.target + 0.005f) halt(s);
       else if (s.target == 0 && s.pos <= S.approachAt) run(s, APPROACH, -1, S.approachPct, false);
-      else if (running > S.lowerMs[side] * 2.5f) { halt(s); s.homed = false; fault(side == LEFT ? "left shoulder" : "right shoulder", "lower took too long; will re-home"); }
+      else if (running > S.lowerMs[side] * 2.5f) { halt(s); s.homed = false; fault(shName(side), "lower took too long; will re-home"); }
       break;
     case APPROACH: {
       float expect = S.approachAt * S.lowerMs[side] * (S.lowerPct / S.approachPct);
-      if (inDuty > expect * 2.5f + 2000) { halt(s); s.homed = false; fault(side == LEFT ? "left shoulder" : "right shoulder", "no contact at the bottom; will re-home"); }
+      if (inDuty > expect * 2.5f + 2000) { halt(s); s.homed = false; fault(shName(side), "no contact at the bottom; will re-home"); }
       break;
     }
-    case CAL_UP:                    // raised for the raise time: now time the lower
-      if (running >= S.liftMs[side]) { halt(s); s.pos = 1; run(s, CAL_DOWN, -1, S.lowerPct, true); }
+    case CAL_UP:
+      if (swOn()) {                   // raising to the top switch
+        if (running > CAL_LIMIT_MS) { halt(s); fault(shName(side), "calibration: top switch not reached in %.0f s", CAL_LIMIT_MS / 1000.0f); }
+      } else if (running >= S.liftMs[side]) { halt(s); s.pos = 1; run(s, CAL_DOWN, -1, S.lowerPct, true); }   // raised for the raise time
       break;
     case CAL_HOME: case CAL_DOWN:
-      if (running > (s.phase == CAL_HOME ? S.homeMaxMs : CAL_LIMIT_MS)) { halt(s); fault(side == LEFT ? "left shoulder" : "right shoulder", "calibration: no end stop found"); }
+      if (running > (s.phase == CAL_HOME ? S.homeMaxMs : CAL_LIMIT_MS)) { halt(s); fault(shName(side), "calibration: no end stop found"); }
       break;
     case HOMING:
-      if (running > S.homeMaxMs) { halt(s); fault(side == LEFT ? "left shoulder" : "right shoulder", "homing: no contact within %.0f s", S.homeMaxMs / 1000); }
+      if (running > S.homeMaxMs) { halt(s); fault(shName(side), "homing: no contact within %.0f s", S.homeMaxMs / 1000); }
       break;
     default: break;
   }

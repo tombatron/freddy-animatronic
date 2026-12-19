@@ -20,6 +20,7 @@ struct Settings {
   float tripMs       = 250;            // ... for this long
   float vmotMin      = 4.5f;           // stop the shoulders if the motor rail stays below this
   float bootHome     = 1;              // 1 = home everything at boot
+  float swMode       = 1;              // shoulder switches: 0 = none, 1 = rev A bodge, 2 = rev B
   // eyes
   float eyeTol       = 1.0f;           // a go-to is done within this many degrees
   // eye calibration (set by the calibration sweep)

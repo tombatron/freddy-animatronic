@@ -128,7 +128,7 @@ td:first-child{color:var(--mute)}
   <div id="settingsBody" class="grid hide">
     <div class="card"><h2>Arms</h2>
       <div class="row"><button class="btn primary" data-armcal="R">Calibrate right</button><button class="btn primary" data-armcal="L">Calibrate left</button></div>
-      <div class="sub">Finds the bottom, raises for the arm's raise time, then times how long lowering takes. Set the raise time first (it decides how high Raise goes). Keep a hand near STOP the first time.</div>
+      <div class="sub">Finds the bottom, raises (to the top switch, or for the raise time if the switches are off), then times how long lowering takes. Keep a hand near STOP the first time.</div>
     </div>
     <div class="card"><h2>Eyes</h2>
       <div class="row"><button class="btn primary" id="calib">Calibrate</button><button class="btn" id="swap">Swap left/right</button></div>
@@ -203,8 +203,8 @@ function render(m){st=m;$('#ver').textContent='v'+m.ver;
   const f=m.faults||[];$('#faults').style.display=f.length?'block':'none';
   $('#faultText').textContent=f.map(x=>x.what+': '+x.why).join(' \u00b7 ');
   const rows=[['Motor rail',m.vmot.toFixed(1)+' V'],
-    ['Right shoulder',`${m.shoulders.R.phase}, pos ${m.shoulders.R.pos.toFixed(2)}${m.shoulders.R.homed?'':' (unknown)'}, ${m.shoulders.R.amps.toFixed(2)} A, peak ${m.shoulders.R.peak.toFixed(2)} A`],
-    ['Left shoulder',`${m.shoulders.L.phase}, pos ${m.shoulders.L.pos.toFixed(2)}${m.shoulders.L.homed?'':' (unknown)'}, ${m.shoulders.L.amps.toFixed(2)} A, peak ${m.shoulders.L.peak.toFixed(2)} A`],
+    ['Right shoulder',`${m.shoulders.R.phase}, pos ${m.shoulders.R.pos.toFixed(2)}${m.shoulders.R.homed?'':' (unknown)'}, ${m.shoulders.R.amps.toFixed(2)} A, peak ${m.shoulders.R.peak.toFixed(2)} A${'swHome' in m.shoulders.R?', switches: '+(m.shoulders.R.swHome?'HOME':'home off')+' / '+(m.shoulders.R.swTop?'TOP':'top off'):''}`],
+    ['Left shoulder',`${m.shoulders.L.phase}, pos ${m.shoulders.L.pos.toFixed(2)}${m.shoulders.L.homed?'':' (unknown)'}, ${m.shoulders.L.amps.toFixed(2)} A, peak ${m.shoulders.L.peak.toFixed(2)} A${'swHome' in m.shoulders.L?', switches: '+(m.shoulders.L.swHome?'HOME':'home off')+' / '+(m.shoulders.L.swTop?'TOP':'top off'):''}`],
     ['Elbows',`right ${m.elbows.R.pos}, left ${m.elbows.L.pos}`],
     ['Eyes',`${ey.sensor?'sensor ok':'no sensor'}, ${ey.magnet?'magnet ok':'no magnet'}, ${ey.cal?'calibrated':'not calibrated'}, ${ey.angle.toFixed(1)}\u00b0, ${ey.pct}%`],
     ['PIR',`${m.inputs.pir?'MOTION':'idle'} (${m.inputs.pirMv} mV)`],['Trigger',m.inputs.trig?'PRESSED':'idle'],

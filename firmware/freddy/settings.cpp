@@ -5,8 +5,9 @@ Settings S;
 static Preferences prefs;
 
 const SettingDef SETTING_DEFS[] = {
-  {"liftMsR",   "Right arm: raise time (ms), sets how high", "Shoulders", &S.liftMs[0], 500, 10000, 100},
-  {"liftMsL",   "Left arm: raise time (ms), sets how high",  "Shoulders", &S.liftMs[1], 500, 10000, 100},
+  {"swMode",    "Shoulder switches: 0 none, 1 rev A bodge, 2 rev B", "Shoulders", &S.swMode, 0, 2, 1},
+  {"liftMsR",   "Right arm: raise time (ms); with switches, measured to the top", "Shoulders", &S.liftMs[0], 500, 10000, 100},
+  {"liftMsL",   "Left arm: raise time (ms); with switches, measured to the top",  "Shoulders", &S.liftMs[1], 500, 10000, 100},
   {"lowerMsR",  "Right arm: lower time (ms), measured", "Shoulders", &S.lowerMs[0],  500, 10000, 100},
   {"lowerMsL",  "Left arm: lower time (ms), measured",  "Shoulders", &S.lowerMs[1],  500, 10000, 100},
   {"liftPct",   "Lift power (%)",                      "Shoulders", &S.liftPct,     20, 100, 1},

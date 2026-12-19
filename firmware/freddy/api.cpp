@@ -146,6 +146,7 @@ String apiState() {
     o["phase"] = i.phase;
     o["amps"] = q(i.amps, 0.05f);
     o["peak"] = q(i.peak, 0.05f);
+    if (i.sw) { o["swHome"] = i.atHome; o["swTop"] = i.atTop; }
     JsonObject e = d["elbows"][s == LEFT ? "L" : "R"].to<JsonObject>();
     e["pos"] = elbowPos(s);
     e["min"] = elbowMin(s);
