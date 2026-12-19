@@ -30,7 +30,7 @@ struct Sh {
   float target = 0, pending = -1;    // pending: a go-to waiting for homing to finish
   float duty = 0, dutyGoal = 0;      // percent
   int dir = 0;                       // +1 lift, -1 lower
-  uint32_t startAt = 0, dutyAt = 0, lastSample = 0;
+  uint32_t startAt = 0, dutyAt = 0, lastSample = 0, homeEdgeAt = 0;   // homeEdgeAt: home switch closed during this lower (0 = not yet)
   float base = 0; bool baseReady = false;
   uint32_t overFor = 0, absFor = 0, tripFor = 0;
   float amps = 0, peak = 0;
@@ -54,7 +54,7 @@ static void run(Sh &s, Phase p, int dir, float pct, bool softStart) {
   bool fresh = s.phase == IDLE || s.dir != dir;
   if (dir > 0 && (s.phase == IDLE || s.dir != dir)) s.homeOpenLogged = false;
   s.phase = p; s.dir = dir; s.dutyGoal = pct;
-  if (fresh) { s.duty = softStart ? 0 : pct; s.startAt = now; s.peak = 0; }
+  if (fresh) { s.duty = softStart ? 0 : pct; s.startAt = now; s.peak = 0; s.homeEdgeAt = 0; }
   else s.duty = pct;
   s.dutyAt = now;
   s.baseReady = false; s.overFor = s.absFor = s.tripFor = 0;
@@ -159,7 +159,8 @@ static void atBottom(int side, const char *how) {
   halt(s);
   bool wasHoming = !s.homed;
   s.pos = 0; s.homed = true;
-  logf("%s shoulder: at rest (%s)", sideName(side), how);
+  if (s.homeEdgeAt) logf("%s shoulder: at rest (%s), %.2f s after the home switch", sideName(side), how, since(s.homeEdgeAt, millis()) / 1000.0f);
+  else logf("%s shoulder: at rest (%s)", sideName(side), how);
   if (wasHoming && s.pending >= 0) { float t = s.pending; s.pending = -1; if (t > 0) shoulderTo(side, t); }
 }
 
@@ -242,10 +243,14 @@ static void stepOne(int side, uint32_t now) {
   uint32_t running0 = since(s.startAt, now);
   if (swOn()) {
     // home switch closing while lowering: nearly there, finish gently to contact
-    if (s.dir < 0 && homeEdge) {
+    if (s.dir < 0 && homeEdge && (s.phase == LOWER || s.phase == HOMING || s.phase == APPROACH) && !s.homeEdgeAt) {
+      s.homeEdgeAt = now ? now : 1;
       if (s.phase == LOWER && s.target == 0) run(s, APPROACH, -1, S.approachPct, false);
       else if (s.phase == HOMING) run(s, HOMING, -1, S.approachPct, false);
     }
+    // optional: rest a set time after the switch instead of at contact
+    if (s.homeEdgeAt && S.homeAfterMs > 0 && (s.phase == APPROACH || s.phase == HOMING) &&
+        since(s.homeEdgeAt, now) >= S.homeAfterMs) { atBottom(side, "time after switch"); return; }
     if (s.dir > 0 && s.top) {
       halt(s); s.pos = 1;
       if (s.phase == CAL_UP) {
