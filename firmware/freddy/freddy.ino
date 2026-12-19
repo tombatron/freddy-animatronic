@@ -48,6 +48,12 @@ static void statusLed(uint32_t now) {
   if (c != lastColor) { lastColor = c; rgbLedWrite(PIN_STATUS_LED, c >> 16, (c >> 8) & 0xFF, c & 0xFF); }
 }
 
+// GPIO43 (the ESP32's TX pin) reads the right shoulder's top switch, so Serial must be the
+// native USB port, not the UART on GPIO43/44.
+#if !ARDUINO_USB_CDC_ON_BOOT
+#error "Set Tools > USB CDC On Boot to Enabled (Serial must use the native USB port; GPIO43 is a switch input)"
+#endif
+
 void setup() {
   // Motors first, so every motor pin is driven to brake/off before anything else happens.
   shouldersBegin();
@@ -57,7 +63,7 @@ void setup() {
   inputsBegin();
 
   Serial.begin(115200);
-  Serial.setTxTimeoutMs(0);
+  Serial.setTxTimeoutMs(0);   // don't stall when no computer is listening
   for (uint32_t t0 = millis(); !Serial && millis() - t0 < 2000;) delay(10);
   settingsLoad();
   logf("freddy v%s (%s), reset reason %d", FW_VERSION, FW_BUILD, (int)esp_reset_reason());
