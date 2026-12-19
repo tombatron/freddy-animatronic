@@ -5,7 +5,7 @@
 //   {"cmd":"stop"}
 //   {"cmd":"home"}                                       everything home
 //   {"cmd":"shoulder","side":"L|R|both","to":"up|down|home|0..1"}
-//   {"cmd":"elbow","side":"L|R","pos":-700..550,"ms":200..5000}
+//   {"cmd":"elbow","side":"L|R","pos":min..max,"ms":200..5000}   (right -700..350, left -690..550)
 //   {"cmd":"eyes","to":-100..100}  {"cmd":"eyes","sweep":true|false}
 //   {"cmd":"leds","effect":"off|steady|breathe|flicker|stock_flicker","level":0..100}
 //   {"cmd":"clear_faults"}

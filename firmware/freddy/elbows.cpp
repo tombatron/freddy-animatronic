@@ -5,7 +5,7 @@
 
 const uint32_t KEEPALIVE_MS = 1060;   // the stock board resends the active command about this often
 
-static int pos[2] = {ELBOW_HOME, ELBOW_HOME};
+static int pos[2] = {ELBOW_MIN_R, ELBOW_MIN_L};
 static int moveMs[2] = {1500, 1500};
 static bool active[2] = {false, false};
 static uint32_t lastSend[2] = {0, 0};
@@ -27,10 +27,11 @@ void elbowsBegin() {
   Serial2.begin(9600, SERIAL_8N1, -1, PIN_ELBOW_L_TX);
 }
 
+int elbowMin(int side) { return side == LEFT ? ELBOW_MIN_L : ELBOW_MIN_R; }
 int elbowMax(int side) { return side == LEFT ? ELBOW_MAX_L : ELBOW_MAX_R; }
 
 void elbowTo(int side, int p, int ms) {
-  p = constrain(p, ELBOW_HOME, elbowMax(side));
+  p = constrain(p, elbowMin(side), elbowMax(side));
   ms = constrain(ms, 200, 5000);
   pos[side] = p; moveMs[side] = ms; active[side] = true;
   send(side, p, ms);

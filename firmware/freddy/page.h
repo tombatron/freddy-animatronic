@@ -177,7 +177,7 @@ $$('.arm').forEach(a=>{const side=a.dataset.side;
   const r=a.querySelector('.el');
   r.oninput=()=>{dragging=r;a.querySelector('.el-val').textContent=r.value};
   r.onchange=()=>{dragging=null;send({cmd:'elbow',side,pos:+r.value})};
-  a.querySelector('[data-el=home]').onclick=()=>send({cmd:'elbow',side,pos:-700});
+  a.querySelector('[data-el=home]').onclick=()=>send({cmd:'elbow',side,pos:st?st.elbows[side].min:-690});
   a.querySelector('[data-el=in]').onclick=()=>send({cmd:'elbow',side,pos:st?st.elbows[side].max:200});
 });
 $$('[data-eye]').forEach(b=>b.onclick=()=>send({cmd:'eyes',to:+b.dataset.eye}));
@@ -190,7 +190,7 @@ function render(m){st=m;$('#ver').textContent='v'+m.ver;
   for(const side of ['R','L']){const a=$(`.arm[data-side=${side}]`),s=m.shoulders[side],e=m.elbows[side];
     a.querySelector('.bar i').style.width=(s.pos*100)+'%';
     a.querySelector('.sh-text').textContent=(s.homed?'':'position unknown \u00b7 ')+s.phase+(s.phase!=='idle'?' \u00b7 '+s.amps.toFixed(2)+' A':'');
-    const r=a.querySelector('.el');r.min=-700;r.max=e.max;if(dragging!==r){r.value=e.pos;a.querySelector('.el-val').textContent=e.pos}}
+    const r=a.querySelector('.el');r.min=e.min;r.max=e.max;if(dragging!==r){r.value=e.pos;a.querySelector('.el-val').textContent=e.pos}}
   const ey=m.eyes;$('#eyeDot').style.left=(50+ey.pct/2)+'%';
   $('#eyeText').textContent=!ey.sensor?'No angle sensor':!ey.magnet?'Sensor sees no magnet':!ey.cal?'Not calibrated (Settings)':ey.phase;
   $('#sweep').classList.toggle('sel',ey.phase==='sweeping');

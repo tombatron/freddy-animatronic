@@ -141,6 +141,7 @@ String apiState() {
     o["peak"] = q(i.peak, 0.05f);
     JsonObject e = d["elbows"][s == LEFT ? "L" : "R"].to<JsonObject>();
     e["pos"] = elbowPos(s);
+    e["min"] = elbowMin(s);
     e["max"] = elbowMax(s);
   }
   EyeInfo ei = eyesInfo();

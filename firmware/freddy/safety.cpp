@@ -22,8 +22,8 @@ void stopAll(const char *why) {
 }
 
 void homeAll() {
-  elbowTo(RIGHT, ELBOW_HOME, 1500);
-  elbowTo(LEFT, ELBOW_HOME, 1500);
+  elbowTo(RIGHT, elbowMin(RIGHT), 1500);
+  elbowTo(LEFT, elbowMin(LEFT), 1500);
   shoulderTo(RIGHT, 0);
   shoulderTo(LEFT, 0);
   EyeInfo e = eyesInfo();

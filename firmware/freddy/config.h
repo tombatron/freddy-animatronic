@@ -2,7 +2,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.0.1"
 extern const char *FW_BUILD;
 
 const char *const HOSTNAME = "freddy";
@@ -11,8 +11,9 @@ const char *const AP_SSID = "Freddy";
 #define AP_PASS "fazbear1987"
 #endif
 
-// Elbow ranges (from the elbow protocol work): home is -700 on both arms.
-const int ELBOW_HOME = -700;
+// Elbow ranges (from the elbow protocol work). Home is the out end of the range. The left
+// elbow hunts (twitches) when sent to -700, which is at or past its stop, so it homes at -690.
+const int ELBOW_MIN_R = -700, ELBOW_MIN_L = -690;
 const int ELBOW_MAX_R = 350, ELBOW_MAX_L = 550;
 
 // Time since t, never negative (a move started later in this pass can be "in the future").

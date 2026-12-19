@@ -7,5 +7,6 @@ void elbowsBegin();
 void elbowsStep(uint32_t now);
 void elbowTo(int side, int pos, int ms);   // clamped to the arm's range
 int elbowPos(int side);
+int elbowMin(int side);                    // home (the out end)
 int elbowMax(int side);
 void elbowsHold();                          // stop the keep-alive (the elbows stay where they are)
