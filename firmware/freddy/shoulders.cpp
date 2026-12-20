@@ -15,9 +15,10 @@ const float MOTOR_OHMS = 2.0f;       // shoulder motor winding, measured
 // Calibration: find the bottom gently, raise for the raise time (no top stop involved: lifting
 // current is close to stall, so the top can't be told apart reliably), then time the lower to
 // the bottom, where contact is clear.
-enum Phase { IDLE, HOMING, LIFT, LOWER, APPROACH, CAL_HOME, CAL_UP, CAL_DOWN };
-static const char *PHASE_NAMES[] = {"idle", "homing", "lifting", "lowering", "approach", "calibrating", "calibrating", "calibrating"};
+enum Phase { IDLE, HOMING, LIFT, LOWER, APPROACH, CAL_HOME, CAL_UP, CAL_DOWN, CAL_PAUSE };
+static const char *PHASE_NAMES[] = {"idle", "homing", "lifting", "lowering", "approach", "calibrating", "calibrating", "calibrating", "calibrating"};
 const uint32_t CAL_LIMIT_MS = 15000;
+const uint32_t CAL_PAUSE_MS = 600;   // braked at the top before lowering: reversing a still-turning motor trips the current limit
 
 struct Sh {
   int in1, in2, cs, swHome, swTop;
@@ -166,6 +167,9 @@ static void atBottom(int side, const char *how) {
 
 static void contact(int side, float a, uint32_t now) {
   Sh &s = sh[side];
+  // With switches, the bottom is always inside the home switch's zone: a stall while lowering
+  // with the home switch open is the start-up effort (e.g. breaking away from the top), not the bottom.
+  if (swOn() && s.dir < 0 && !s.home) return;
   switch (s.phase) {
     case HOMING: case APPROACH: atBottom(side, "contact"); break;
     case CAL_HOME:                  // at the bottom: now raise for the raise time
@@ -227,7 +231,7 @@ static void stepOne(int side, uint32_t now) {
 
   // position estimate, scaled by the duty actually applied
   if (s.dir > 0) s.pos += dt / S.liftMs[side] * (s.duty / S.liftPct);
-  else s.pos -= dt / S.lowerMs[side] * (s.duty / S.lowerPct);
+  else if (s.dir < 0) s.pos -= dt / S.lowerMs[side] * (s.duty / S.lowerPct);
   s.pos = constrain(s.pos, 0.0f, 1.0f);
   if ((s.phase == APPROACH || s.phase == HOMING || s.phase == CAL_HOME) && s.pos < 0.02f) s.pos = 0.02f;   // 0 only on contact
 
@@ -258,7 +262,7 @@ static void stepOne(int side, uint32_t now) {
       if (cal) {
         if (running0 < 800) { fault(shName(side), "calibration: top switch after %.2f s, too soon. Not saved", running0 / 1000.0f); return; }
         S.liftMs[side] = running0;
-        run(s, CAL_DOWN, -1, S.lowerPct, true);
+        s.phase = CAL_PAUSE; s.startAt = now;   // braked; CAL_DOWN starts after the pause
       }
       return;
     }
@@ -315,10 +319,13 @@ static void stepOne(int side, uint32_t now) {
       if (inDuty > expect * 2.5f + 2000) { halt(s); s.homed = false; fault(shName(side), "no contact at the bottom; will re-home"); }
       break;
     }
+    case CAL_PAUSE:
+      if (running >= CAL_PAUSE_MS) run(s, CAL_DOWN, -1, S.lowerPct, true);
+      break;
     case CAL_UP:
       if (swOn()) {                   // raising to the top switch
         if (running > CAL_LIMIT_MS) { halt(s); fault(shName(side), "calibration: top switch not reached in %.0f s", CAL_LIMIT_MS / 1000.0f); }
-      } else if (running >= S.liftMs[side]) { halt(s); s.pos = 1; run(s, CAL_DOWN, -1, S.lowerPct, true); }   // raised for the raise time
+      } else if (running >= S.liftMs[side]) { halt(s); s.pos = 1; s.phase = CAL_PAUSE; s.startAt = now; }   // raised for the raise time
       break;
     case CAL_HOME: case CAL_DOWN:
       if (running > (s.phase == CAL_HOME ? S.homeMaxMs : CAL_LIMIT_MS)) { halt(s); fault(shName(side), "calibration: no end stop found"); }
