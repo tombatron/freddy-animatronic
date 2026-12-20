@@ -10,6 +10,7 @@
 #include "leds.h"
 #include "inputs.h"
 #include "safety.h"
+#include "show.h"
 
 static String reply(JsonVariantConst id, const char *evt, const char *msg = nullptr) {
   JsonDocument d;
@@ -29,15 +30,35 @@ static int sides(const char *s) {
   return 0;
 }
 
-String apiCommand(const char *json, bool &unlocked) {
-  JsonDocument d;
-  if (deserializeJson(d, json)) return reply(JsonVariantConst(), "error", "not JSON");
+static bool isMotion(const char *c) {
+  static const char *M[] = {"home", "shoulder", "elbow", "eyes", "leds", "arm_calibrate", "eyes_calibrate"};
+  for (auto m : M) if (!strcmp(c, m)) return true;
+  return false;
+}
+
+// One command. fromShow: a show step (only motion commands; doesn't stop the show).
+static String run(JsonObjectConst d, bool &unlocked, bool fromShow) {
   JsonVariantConst id = d["id"];
   const char *cmd = d["cmd"] | "";
   auto ok = [&](const char *m = nullptr) { return reply(id, "ack", m); };
   auto err = [&](const char *m) { return reply(id, "error", m); };
 
+  if (fromShow) {
+    static const char *SHOW_OK[] = {"home", "shoulder", "elbow", "eyes", "leds"};
+    bool allowed = false;
+    for (auto c : SHOW_OK) if (!strcmp(cmd, c)) allowed = true;
+    if (!allowed) return err("not allowed in a show");
+  } else if (showRunning() && isMotion(cmd)) {
+    showStop("manual control");      // the page always wins
+  }
+
   if (!strcmp(cmd, "stop")) { stopAll("command"); return ok(); }
+  if (!strcmp(cmd, "show")) {
+    const char *n = d["name"] | "";
+    String e;
+    if (!showPlay(n, e)) return err(e.c_str());
+    return ok();
+  }
   if (!strcmp(cmd, "home")) { homeAll(); return ok(); }
   if (!strcmp(cmd, "clear_faults")) { clearFaults(); return ok(); }
 
@@ -127,6 +148,20 @@ String apiCommand(const char *json, bool &unlocked) {
   return err("unknown command");
 }
 
+String apiCommand(const char *json, bool &unlocked) {
+  JsonDocument d;
+  if (deserializeJson(d, json)) return reply(JsonVariantConst(), "error", "not JSON");
+  return run(d.as<JsonObjectConst>(), unlocked, false);
+}
+
+String apiShowCommand(JsonObjectConst c) {
+  bool unlocked = false;
+  String r = run(c, unlocked, true);
+  JsonDocument d;
+  if (deserializeJson(d, r) || strcmp(d["evt"] | "", "error")) return "";
+  return d["msg"] | "error";
+}
+
 static float q(float v, float step) { return roundf(v / step) * step; }
 
 String apiState() {
@@ -134,6 +169,12 @@ String apiState() {
   d["evt"] = "state";
   d["ver"] = FW_VERSION;
   d["booted"] = bootDone();
+  if (showRunning()) {
+    JsonObject sh = d["show"].to<JsonObject>();
+    sh["name"] = showName();
+    sh["t"] = q(showElapsed(), 0.5f);
+    sh["len"] = q(showLength(), 0.5f);
+  } else d["show"] = nullptr;
   d["vmot"] = q(vmot(), 0.1f);
   bool sta = WiFi.status() == WL_CONNECTED;
   d["ip"] = sta ? WiFi.localIP().toString() : WiFi.softAPIP().toString();

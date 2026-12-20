@@ -8,6 +8,7 @@
 //   {"cmd":"elbow","side":"L|R","pos":min..max,"ms":200..5000}   (right -700..350, left -690..550)
 //   {"cmd":"eyes","to":-100..100}  {"cmd":"eyes","sweep":true|false}
 //   {"cmd":"leds","effect":"off|steady|breathe|flicker|stock_flicker","level":0..100}
+//   {"cmd":"show","name":"demo"}                         play a show (STOP ends it; any manual move ends it)
 //   {"cmd":"clear_faults"}
 //   {"cmd":"unlock","pin":"...."}                        unlocks the settings commands for this connection
 //   {"cmd":"settings"}  {"cmd":"set","key":"...","value":n}  {"cmd":"settings_reset"}
@@ -16,8 +17,11 @@
 // Events out: {"evt":"state",...} pushed on change, {"evt":"log","lines":[...]}, {"evt":"settings",...}
 #pragma once
 #include <Arduino.h>
+#include <ArduinoJson.h>
 
 // Runs one command. unlocked: this connection entered the PIN (the call may set it).
 String apiCommand(const char *json, bool &unlocked);
+// A show step (an API command object). Returns "" when it ran, else the error.
+String apiShowCommand(JsonObjectConst c);
 String apiState();
 String apiSettings();

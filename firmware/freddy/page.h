@@ -1,4 +1,4 @@
-// The web page: Control, Status and Settings tabs. Plain JavaScript over the /api WebSocket
+// The web page: Control, Shows, Status and Settings tabs. Plain JavaScript over the /api WebSocket
 // (the same JSON API the PC will use), so there's one way to drive Freddy.
 #pragma once
 
@@ -35,6 +35,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
   border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-weight:600;font-size:16px;cursor:pointer}
 .btn:active{transform:scale(.97)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn:disabled{opacity:.45}
 .btn.sel{outline:3px solid var(--accent);outline-offset:-3px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .row .btn{flex:1}
@@ -57,13 +58,19 @@ td:first-child{color:var(--mute)}
 .set{display:grid;grid-template-columns:1fr 120px;gap:8px;align-items:center;margin:6px 0}
 .set input{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
 .hide{display:none!important}
+select.btn{appearance:auto;-webkit-appearance:menulist;text-align:left}
+textarea{width:100%;min-height:380px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);
+  font:13px/1.45 ui-monospace,monospace;tab-size:2;resize:vertical}
+.showrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.showrow div{flex:1;min-width:0}.showrow .btn{min-height:40px;padding:0 12px}
+pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
 @media (max-width:640px){.arms{grid-template-columns:1fr}nav{margin-left:0;width:100%}}
 </style>
 </head>
 <body>
 <header>
   <h1>Freddy</h1><span class="dot" id="conn" title="connection"></span><span class="sub" id="ver"></span>
-  <nav><button data-tab="control" class="sel">Control</button><button data-tab="status">Status</button><button data-tab="settings">Settings</button></nav>
+  <nav><button data-tab="control" class="sel">Control</button><button data-tab="shows">Shows</button><button data-tab="status">Status</button><button data-tab="settings">Settings</button></nav>
   <button id="stop">STOP</button>
 </header>
 <main>
@@ -109,9 +116,34 @@ td:first-child{color:var(--mute)}
     <input type="range" id="ledLevel" min="0" max="100" step="5">
   </div>
   <div class="card">
+    <h2>Shows</h2>
+    <div class="row"><select class="btn" id="showSel" style="flex:2"></select><button class="btn primary" id="play">Play</button></div>
+    <div class="bar"><i id="showBar"></i></div><div class="sub" id="showText">&nbsp;</div>
+  </div>
+  <div class="card">
     <h2>Everything</h2>
     <div class="row"><button class="btn primary" id="homeAll">Home everything</button></div>
     <div class="sub">Elbows out, arms down until they touch, eyes to center.</div>
+  </div>
+</section>
+
+<section id="tab-shows" class="grid hide">
+  <div class="card" style="grid-column:1/-1"><h2>Shows</h2><div id="showList"></div>
+    <div class="row"><button class="btn" id="newShow">New show</button></div></div>
+  <div class="card" style="grid-column:1/-1">
+    <h2>Edit</h2>
+    <label class="set" style="grid-template-columns:100px 1fr"><span>File name</span><input id="edName" placeholder="my-show" autocapitalize="off" autocorrect="off"></label>
+    <textarea id="edText" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+    <div class="row"><button class="btn primary" id="edSave">Save</button><button class="btn" id="edPlay">Save and play</button><button class="btn" id="edDelete">Delete</button></div>
+    <div class="sub" id="edMsg">&nbsp;</div>
+    <details><summary class="sub">Step reference</summary><pre>Each step runs at "t" seconds from the start. Optional: "length" (seconds), "rest": false (don't home at the end).
+{"t": 0,   "do": "shoulder", "side": "R|L|both", "to": "up|down|0..1"}
+{"t": 1,   "do": "elbow", "side": "R|L", "pos": within the Elbows limits (default R -700..290, L -690..-120), "ms": 200..5000}
+{"t": 2,   "do": "eyes", "to": -100..100}       {"t": 2, "do": "eyes", "sweep": true|false}
+{"t": 3,   "do": "leds", "effect": "off|steady|breathe|flicker|stock_flicker", "level": 0..100}
+{"t": 9,   "do": "home"}
+{"t": 4,   "do": "sound", "clip": "x.wav"}   (skipped until sound is added)
+Raising takes about 3.7 s (right) and 4.4 s (left); lowering about 2.5 to 3 s.</pre></details>
   </div>
 </section>
 
@@ -170,7 +202,8 @@ connect();
 // tabs
 $$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.toggle('sel',x===b));
   $$('main>section').forEach(s=>s.classList.toggle('hide',s.id!=='tab-'+b.dataset.tab));
-  if(b.dataset.tab==='settings'&&unlocked)send({cmd:'settings'})});
+  if(b.dataset.tab==='settings'&&unlocked)send({cmd:'settings'});
+  if(b.dataset.tab==='shows')loadShows()});
 
 // controls
 $('#stop').onclick=()=>send({cmd:'stop'});
@@ -191,6 +224,8 @@ $('#ledLevel').oninput=()=>{dragging=$('#ledLevel');$('#ledVal').textContent=$('
 $('#ledLevel').onchange=()=>{dragging=null;send({cmd:'leds',level:+$('#ledLevel').value})};
 
 function render(m){st=m;$('#ver').textContent='v'+m.ver;
+  const sh=m.show;$('#play').disabled=!!sh;$('#showBar').style.width=sh?Math.min(100,100*sh.t/Math.max(sh.len,0.5))+'%':'0';
+  $('#showText').textContent=sh?`Playing ${sh.name}: ${sh.t.toFixed(1)} of ${sh.len.toFixed(1)} s`:'\u00a0';
   for(const side of ['R','L']){const a=$(`.arm[data-side=${side}]`),s=m.shoulders[side],e=m.elbows[side];
     a.querySelector('.bar i').style.width=(s.pos*100)+'%';
     a.querySelector('.sh-text').textContent=(s.homed?'':'position unknown \u00b7 ')+s.phase+(s.phase!=='idle'?' \u00b7 '+s.amps.toFixed(2)+' A':'');
@@ -214,6 +249,43 @@ function render(m){st=m;$('#ver').textContent='v'+m.ver;
 function addLog(lines){const ul=$('#log');for(const l of lines){if(l.seq<=lastSeq)continue;lastSeq=l.seq;
   const li=document.createElement('li');if(l.fault)li.className='f';li.textContent=(l.ms/1000).toFixed(1)+'s  '+l.text;ul.prepend(li)}
   while(ul.children.length>80)ul.lastChild.remove()}
+
+// shows
+let shows=[];
+const TEMPLATE=`{
+  "name": "My show",
+  "steps": [
+    {"t": 0.0, "do": "leds", "effect": "steady", "level": 80},
+    {"t": 0.5, "do": "shoulder", "side": "R", "to": "up"},
+    {"t": 1.5, "do": "elbow", "side": "R", "pos": 200, "ms": 1000},
+    {"t": 6.0, "do": "elbow", "side": "R", "pos": -700, "ms": 1200},
+    {"t": 6.5, "do": "shoulder", "side": "R", "to": "down"}
+  ]
+}`;
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function loadShows(){try{shows=await (await fetch('/shows')).json()}catch(e){toast('Couldn\'t load shows');return}
+  const sel=$('#showSel'),cur=sel.value;
+  sel.innerHTML=shows.map(s=>`<option value="${esc(s.name)}">${esc(s.title)}</option>`).join('')||'<option value="">(no shows)</option>';
+  if(shows.some(s=>s.name===cur))sel.value=cur;
+  $('#showList').innerHTML=shows.map(s=>`<div class="showrow"><div><b>${esc(s.title)}</b><div class="sub">${esc(s.name)} \u00b7 ${s.steps} steps \u00b7 ${(+s.length).toFixed(1)} s</div></div>
+    <button class="btn primary" data-play="${esc(s.name)}">Play</button><button class="btn" data-edit="${esc(s.name)}">Edit</button></div>`).join('')||'<div class="sub">No shows yet.</div>';
+  $$('[data-play]').forEach(b=>b.onclick=()=>send({cmd:'show',name:b.dataset.play}));
+  $$('[data-edit]').forEach(b=>b.onclick=()=>editShow(b.dataset.edit))}
+async function editShow(n){const r=await fetch('/show?name='+encodeURIComponent(n));if(!r.ok){toast('Couldn\'t open '+n);return}
+  $('#edName').value=n;$('#edText').value=await r.text();$('#edMsg').textContent='\u00a0'}
+async function saveShow(){const n=$('#edName').value.trim(),t=$('#edText').value;
+  if(!/^[a-z0-9_-]{1,24}$/.test(n)){$('#edMsg').textContent='File name: 1 to 24 of a-z, 0-9, _ and -';return false}
+  try{JSON.parse(t)}catch(e){$('#edMsg').textContent='Not valid JSON: '+e.message;return false}
+  const r=await fetch('/show?name='+encodeURIComponent(n),{method:'POST',headers:{'Content-Type':'application/json'},body:t});
+  const msg=await r.text();$('#edMsg').textContent=r.ok?'Saved':'Not saved: '+msg;if(r.ok)loadShows();return r.ok}
+$('#edSave').onclick=saveShow;
+$('#edPlay').onclick=async()=>{if(await saveShow())send({cmd:'show',name:$('#edName').value.trim()})};
+$('#edDelete').onclick=async()=>{const n=$('#edName').value.trim();if(!n||!confirm('Delete '+n+'?'))return;
+  const r=await fetch('/show?name='+encodeURIComponent(n),{method:'DELETE'});$('#edMsg').textContent=r.ok?'Deleted':await r.text();
+  if(r.ok){$('#edName').value='';$('#edText').value=''}loadShows()};
+$('#newShow').onclick=()=>{$('#edName').value='';$('#edText').value=TEMPLATE;$('#edMsg').textContent='Pick a file name, then Save';$('#edName').focus()};
+$('#play').onclick=()=>{const n=$('#showSel').value;if(n)send({cmd:'show',name:n})};
+loadShows();
 
 // settings
 $('#unlock').onclick=()=>{pin=$('#pinIn').value;send({cmd:'unlock',pin})};

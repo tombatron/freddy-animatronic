@@ -33,6 +33,7 @@
 #include "inputs.h"
 #include "safety.h"
 #include "web.h"
+#include "show.h"
 #include "freddy_pcb_pins.h"
 
 const char *FW_BUILD = __DATE__ " " __TIME__;
@@ -68,6 +69,7 @@ void setup() {
   settingsLoad();
   logf("freddy v%s (%s), reset reason %d", FW_VERSION, FW_BUILD, (int)esp_reset_reason());
 
+  showsBegin();
   webBegin();
 
   // Watchdog: if loop() hangs, reset. A reset drops every motor pin.
@@ -91,6 +93,7 @@ void loop() {
   eyesStep(now);
   ledsStep(now);
   safetyStep(now);
+  showStep(now);
   webStep(now);
   statusLed(now);
 }

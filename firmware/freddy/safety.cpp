@@ -6,6 +6,7 @@
 #include "elbows.h"
 #include "eyes.h"
 #include "inputs.h"
+#include "show.h"
 
 const uint32_t BOOT_WAIT_MS = 2000;   // nothing moves until WiFi is up and this long has passed
 const uint32_t SAG_MS = 200;
@@ -15,6 +16,7 @@ static uint32_t netUpAt = 0;
 extern bool netUp();                  // web.cpp
 
 void stopAll(const char *why) {
+  showStop(why);
   shouldersStopAll();
   eyesStop();
   elbowsHold();

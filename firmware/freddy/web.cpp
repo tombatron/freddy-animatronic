@@ -14,6 +14,7 @@
 #include "api.h"
 #include "safety.h"
 #include "page.h"
+#include "show.h"
 
 static AsyncWebServer server(80);
 static AsyncWebSocket ws("/api");
@@ -96,6 +97,36 @@ static void setupServer() {
         if (Update.end(true)) logf("firmware update: %u bytes, OK", (unsigned)(index + len));
         else logf("update: %s", Update.errorString());
       }
+    });
+
+  // Shows: GET /shows (list), GET /show?name=x, POST /show?name=x (body: the JSON), DELETE /show?name=x
+  server.on("/shows", HTTP_GET, [](AsyncWebServerRequest *r) {
+    r->send(200, "application/json", showsListJson());
+  });
+  server.on("/show", HTTP_GET, [](AsyncWebServerRequest *r) {
+    String body;
+    if (!r->hasParam("name") || !showRead(r->getParam("name")->value().c_str(), body)) { r->send(404, "text/plain", "no such show"); return; }
+    r->send(200, "application/json", body);
+  });
+  server.on("/show", HTTP_DELETE, [](AsyncWebServerRequest *r) {
+    bool ok = r->hasParam("name") && showDelete(r->getParam("name")->value().c_str());
+    r->send(ok ? 200 : 404, "text/plain", ok ? "deleted" : "no such show (or it's playing)");
+  });
+  server.on("/show", HTTP_POST,
+    [](AsyncWebServerRequest *r) {
+      char *buf = (char *)r->_tempObject;
+      size_t len = buf ? strlen(buf) : 0;
+      String err;
+      if (!r->hasParam("name")) { r->send(400, "text/plain", "name missing"); return; }
+      if (!buf) { r->send(400, "text/plain", "empty body, or too big (max 32 KB)"); return; }
+      if (showSave(r->getParam("name")->value().c_str(), buf, len, err)) r->send(200, "text/plain", "saved");
+      else r->send(400, "text/plain", err);
+    },
+    nullptr,
+    [](AsyncWebServerRequest *r, uint8_t *data, size_t len, size_t index, size_t total) {
+      if (total > 32 * 1024) return;                 // the handler above reports it
+      if (index == 0) { r->_tempObject = calloc(total + 1, 1); }   // freed by the server
+      if (r->_tempObject && index + len <= total) memcpy((char *)r->_tempObject + index, data, len);
     });
 
   ws.onEvent(onWs);
