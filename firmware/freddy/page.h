@@ -138,6 +138,8 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
     <div class="row"><select class="btn" id="sayModel" style="flex:1">
       <option value="ryan">Ryan (deep, American)</option><option value="joe">Joe (American)</option><option value="norman">Norman (older, American)</option>
       <option value="alan">Alan (British)</option><option value="northern">Northern English</option><option value="espeak">Classic robot (instant, no download)</option></select></div>
+    <div class="sub">Speed <span id="speedVal"></span></div>
+    <input type="range" id="speed" min="0.5" max="1.3" step="0.05">
     <div class="row"><button class="btn primary" id="sayGo">Say it</button><button class="btn" id="sayHear">Hear it here</button></div>
     <div class="row"><input id="sayName" class="inp" placeholder="sound name" autocapitalize="off" autocorrect="off"><button class="btn" id="saySave">Save as sound</button></div>
     <div class="sub" id="sayMsg">&nbsp;</div>
@@ -171,8 +173,8 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
 {"t": 3,   "do": "leds", "effect": "off|steady|breathe|flicker|stock_flicker", "level": 0..100}
 {"t": 9,   "do": "home"}
 {"t": 4,   "do": "sound", "clip": "laugh"}     (a clip from the Sounds tab)   {"t": 9, "do": "sound", "stop": true}
-{"t": 5,   "do": "say", "text": "Come closer", "voice": "creepy|demon|robot|plain", "speaker": "ryan|joe|norman|alan|northern|espeak"}
-           (spoken when you save; speaker defaults to ryan)
+{"t": 5,   "do": "say", "text": "Come closer", "voice": "creepy|demon|robot|plain", "speaker": "ryan|joe|norman|alan|northern|espeak", "speed": 0.8}
+           (spoken when you save; speaker defaults to ryan, speed to 1 = normal)
 Raising takes about 3.7 s (right) and 4.4 s (left); lowering about 2.5 to 3 s.</pre></details>
   </div>
 </section>
@@ -412,6 +414,10 @@ let model='ryan';try{model=localStorage.getItem('freddyModel')||'ryan'}catch(e){
 if(!MODELS[model]&&model!=='espeak')model='ryan';$('#sayModel').value=model;
 $('#sayModel').onchange=()=>{model=$('#sayModel').value;try{localStorage.setItem('freddyModel',model)}catch(e){}
   $('#sayMsg').textContent=model==='espeak'?'\u00a0':`${NAMES[model]} downloads once (about 63 MB) the first time it speaks.`};
+let speed=1;try{speed=+localStorage.getItem('freddySpeed')||1}catch(e){}
+const showSpeed=()=>$('#speedVal').textContent=Math.round(speed*100)+'%'+(speed<0.95?' (slower)':speed>1.05?' (faster)':'');
+$('#speed').value=speed;showSpeed();
+$('#speed').oninput=()=>{speed=+$('#speed').value;showSpeed();try{localStorage.setItem('freddySpeed',speed)}catch(e){}};
 const sessions={};let ortP=null;
 function idb(){return new Promise((ok,bad)=>{const r=indexedDB.open('freddy-voices',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error)})}
 async function idbGet(k){try{const db=await idb();return await new Promise(ok=>{const q=db.transaction('files').objectStore('files').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}}
@@ -437,12 +443,13 @@ async function phonemes(text){const w=await espeak();w.set_voice('en-us');
   const lines=w.synthesize_ipa(text).ipa.split('\n').map(l=>l.replace(/_/g,'')).filter(l=>l.trim()),terms=text.match(/[.,;:!?]/g)||[];
   const out=[];let cur='';lines.forEach((l,i)=>{const t=terms[i]||'';cur+=l+t;if(t&&'.!?'.includes(t)){out.push(cur);cur=''}else cur+=' '});
   if(cur.trim())out.push(cur.trim());return out}
-async function raw(text,p,key,say){   // -> {data: Float32Array, rate}
+async function raw(text,p,key,say,spd){   // -> {data: Float32Array, rate}
   if(key==='espeak'){const w=await espeak();
-    w.set_voice(p.v);w.set_rate(Math.round(p.rate/p.shift));w.set_pitch(p.pitch);   // faster, then slowed back down by the pitch shift
+    w.set_voice(p.v);w.set_rate(Math.max(80,Math.round(p.rate*spd/p.shift)));w.set_pitch(p.pitch);   // faster, then slowed back down by the pitch shift
     const chunks=[];w.synthesize(text,s=>{if(s&&s.length)chunks.push(s)});
     const n=chunks.reduce((a,c)=>a+c.length,0),d=new Float32Array(n);let k=0;for(const c of chunks)for(let i=0;i<c.length;i++)d[k++]=c[i]/32768;
     return {data:d,rate:w.get_samplerate()}}
+  // length_scale stretches speech less than in proportion (x2 gives about x1.55), hence the power
   const {ort,sess,cfg}=await piper(key,say),map=cfg.phoneme_id_map,inf=cfg.inference||{},sr=cfg.audio.sample_rate,parts=[];
   say('Speaking...');
   for(const s of await phonemes(text)){const ids=[...map['^'],...map['_']];
@@ -450,12 +457,12 @@ async function raw(text,p,key,say){   // -> {data: Float32Array, rate}
     ids.push(...map['$']);
     const r=await sess.run({input:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),
       input_lengths:new ort.Tensor('int64',BigInt64Array.from([BigInt(ids.length)]),[1]),
-      scales:new ort.Tensor('float32',Float32Array.from([inf.noise_scale??0.667,(inf.length_scale??1)*p.shift,inf.noise_w??0.8]),[3])});   // spoken faster, slowed back by the pitch shift
+      scales:new ort.Tensor('float32',Float32Array.from([inf.noise_scale??0.667,(inf.length_scale??1)*p.shift*Math.pow(spd,-1.5),inf.noise_w??0.8]),[3])});   // spoken faster, slowed back by the pitch shift
     parts.push(r.output.data,new Float32Array(Math.round(sr*0.15)))}
   const n=parts.reduce((a,c)=>a+c.length,0),d=new Float32Array(n);let k=0;for(const c of parts){d.set(c,k);k+=c.length}
   return {data:d,rate:sr}}
 // Text -> Float32 samples at 16 kHz, through the voice's effects.
-async function speak(text,key,mdl=model,say=()=>{}){const p=VOICES[key],{data:d0,rate:sr}=await raw(text,p,mdl,say),n=d0.length;
+async function speak(text,key,mdl=model,say=()=>{},spd=speed){const p=VOICES[key],{data:d0,rate:sr}=await raw(text,p,mdl,say,spd),n=d0.length;
   if(!n)throw new Error('nothing to say');
   const rate=16000,len=Math.ceil((n/sr/p.shift+(p.reverb?1.2:0.1))*rate),oac=new OAC(1,len,rate);
   const b=oac.createBuffer(1,n,sr);b.getChannelData(0).set(d0);
@@ -483,8 +490,9 @@ async function renderSays(obj,msg){const steps=Array.isArray(obj.steps)?obj.step
   for(const s of says){if(typeof s.text!=='string'||!s.text.trim())throw new Error('a say step needs "text"');
     const v=s.voice||'creepy';if(!VOICES[v])throw new Error(`unknown voice "${v}" (creepy, demon, robot, plain)`);
     const mdl=s.speaker||'ryan';if(!MODELS[mdl]&&mdl!=='espeak')throw new Error(`unknown speaker "${mdl}" (${Object.keys(NAMES).join(', ')})`);
-    const name='_say-'+hash8(mdl+'|'+v+'|'+s.text);if(s.clip!==name){s.clip=name;changed=true}
-    if(!have.has(name)){msg('Speaking: '+s.text);await upClip(name,wavBlob(await speak(s.text,v,mdl,msg),16000,true));have.add(name)}}
+    const spd=s.speed==null?1:+s.speed;if(!(spd>=0.5&&spd<=1.5))throw new Error('"speed" is 0.5 to 1.5 (1 = normal, lower = slower)');
+    const name='_say-'+hash8(mdl+'|'+v+'|'+(spd===1?'':spd+'|')+s.text);if(s.clip!==name){s.clip=name;changed=true}
+    if(!have.has(name)){msg('Speaking: '+s.text);await upClip(name,wavBlob(await speak(s.text,v,mdl,msg,spd),16000,true));have.add(name)}}
   return changed}
 
 // Talk as Freddy: only over HTTPS (browsers only give the microphone to secure pages).
