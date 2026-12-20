@@ -185,6 +185,8 @@ Raising takes about 3.7 s (right) and 4.4 s (left); lowering about 2.5 to 3 s.</
     <div class="sub">Any audio file this browser can play (MP3, M4A, WAV...). It's converted here to 16 kHz mono before uploading, about 32 KB per second.</div>
     <div class="row"><input type="file" id="clipFile" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg"></div>
     <label class="set" style="grid-template-columns:100px 1fr"><span>Name</span><input id="clipName" placeholder="laugh" autocapitalize="off" autocorrect="off"></label>
+    <label class="set" style="grid-template-columns:100px 1fr"><span>Effect</span><select id="clipFx" class="btn" style="text-align:left">
+      <option value="none">None</option><option value="creepy">Creepy</option><option value="demon">Demon</option><option value="robot">Robot</option></select></label>
     <label class="sub" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="clipNorm" checked> Make it loud (scale the loudest moment to near full volume)</label>
     <div class="row"><button class="btn primary" id="clipUp">Add sound</button></div>
     <div class="bar"><i id="clipBar"></i></div><div class="sub" id="clipMsg">&nbsp;</div>
@@ -355,12 +357,14 @@ async function loadClips(){let d;try{d=await (await fetch('/clips')).json()}catc
 $('#clipFile').onchange=()=>{const f=$('#clipFile').files[0];if(f&&!$('#clipName').value)
   $('#clipName').value=f.name.replace(/\.[^.]*$/,'').toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,24)};
 // Decode with the browser, resample to 16 kHz mono, (optionally) normalize, and write a 16-bit WAV.
-async function toWav(file,normalize){
+async function toWav(file,normalize,fx){
   const data=await file.arrayBuffer(),AC=window.AudioContext||window.webkitAudioContext,ac=new AC();
   const audio=await new Promise((ok,bad)=>ac.decodeAudioData(data,ok,bad));if(ac.close)ac.close();
-  const rate=16000,len=Math.max(1,Math.ceil(audio.duration*rate));
+  const p=fx&&fx!=='none'?VOICES[fx]:null,rate=16000,len=Math.max(1,Math.ceil((p?audio.duration/p.shift+(p.reverb?1.2:0.1):audio.duration)*rate));
   const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext,oac=new OAC(1,len,rate);
-  const src=oac.createBufferSource();src.buffer=audio;src.connect(oac.destination);src.start(0);
+  const src=oac.createBufferSource();src.buffer=audio;
+  if(p){src.playbackRate.value=p.shift;effects(oac,src,p,oac.destination)}else src.connect(oac.destination);   // the same effects as the voices
+  src.start(0);
   const out=await new Promise(ok=>{oac.oncomplete=e=>ok(e.renderedBuffer);const p=oac.startRendering();if(p&&p.then)p.then(ok)});
   return {blob:wavBlob(out.getChannelData(0),rate,normalize),seconds:len/rate}}
 function wavBlob(d,rate,normalize){const len=d.length;let peak=0;for(let i=0;i<len;i++)peak=Math.max(peak,Math.abs(d[i]));
@@ -374,7 +378,7 @@ $('#clipUp').onclick=async()=>{const f=$('#clipFile').files[0],n=$('#clipName').
   if(!f){msg.textContent='Pick a file first';return}
   if(!/^[a-z0-9_-]{1,24}$/.test(n)){msg.textContent='Name: 1 to 24 of a-z, 0-9, _ and -';return}
   msg.textContent='Converting...';let w;
-  try{w=await toWav(f,$('#clipNorm').checked)}catch(e){msg.textContent='This browser can\'t read that file ('+(e&&e.message||e)+')';return}
+  try{w=await toWav(f,$('#clipNorm').checked,$('#clipFx').value)}catch(e){msg.textContent='This browser can\'t read that file ('+(e&&e.message||e)+')';return}
   msg.textContent=`Uploading ${w.seconds.toFixed(1)} s...`;
   const x=new XMLHttpRequest();x.open('POST','/clip?name='+encodeURIComponent(n));x.setRequestHeader('Content-Type','audio/wav');
   x.upload.onprogress=e=>{if(e.lengthComputable)$('#clipBar').style.width=(100*e.loaded/e.total)+'%'};
@@ -462,7 +466,11 @@ async function raw(text,p,key,say,spd){   // -> {data: Float32Array, rate}
   const n=parts.reduce((a,c)=>a+c.length,0),d=new Float32Array(n);let k=0;for(const c of parts){d.set(c,k);k+=c.length}
   return {data:d,rate:sr}}
 // Text -> Float32 samples at 16 kHz, through the voice's effects.
-async function speak(text,key,mdl=model,say=()=>{},spd=speed){const p=VOICES[key],{data:d0,rate:sr}=await raw(text,p,mdl,say,spd),n=d0.length;
+async function speak(text,key,mdl=model,say=()=>{},spd=speed){const p=VOICES[key];
+  // "..." (or "\u2026") is a dramatic pause: each piece is spoken separately with half a second between.
+  const segs=text.split(/\s*(?:\.{3,}|\u2026)+\s*/).filter(x=>x.trim()),parts=[];let sr=16000;
+  for(let i=0;i<segs.length;i++){const r=await raw(segs[i],p,mdl,say,spd);sr=r.rate;if(i)parts.push(new Float32Array(Math.round(sr*0.5)));parts.push(r.data)}
+  const n=parts.reduce((a,c)=>a+c.length,0),d0=new Float32Array(n);{let k=0;for(const c of parts){d0.set(c,k);k+=c.length}}
   if(!n)throw new Error('nothing to say');
   const rate=16000,len=Math.ceil((n/sr/p.shift+(p.reverb?1.2:0.1))*rate),oac=new OAC(1,len,rate);
   const b=oac.createBuffer(1,n,sr);b.getChannelData(0).set(d0);
