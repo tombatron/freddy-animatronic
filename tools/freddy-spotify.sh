@@ -14,6 +14,9 @@
 # (default 5354). With a firewall (Omarchy turns on ufw), allow both:
 #   sudo ufw allow 5353/udp && sudo ufw allow 5354/tcp
 #
+# Note (Dec 2026): Spotify refuses librespot the audio keys for some (newer) accounts, so it
+# connects but every track skips ("error audio key 0 1", librespot issue #1649). Nothing to fix here.
+#
 # Pause or skip in Spotify works as usual. STOP on Freddy quiets him until you next pause or skip.
 # Ctrl-C to quit. If anything in the chain dies (Freddy reboots, WiFi drops), it starts again.
 set -uo pipefail
@@ -24,7 +27,7 @@ PORT="${FREDDY_SPOTIFY_PORT:-5354}"
 while getopts "H:h" opt; do
   case "$opt" in
     H) HOST="$OPTARG" ;;
-    *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   esac
 done
 
