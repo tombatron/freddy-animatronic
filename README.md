@@ -53,7 +53,7 @@ In Phase 2 the stock board is removed and an ESP32-S3 controller plugs into the 
 | [hardware/controller/](hardware/controller/) | KiCad project, fab files for JLCPCB, renders, enclosure, BOM, net list |
 | [schematics/](schematics/) | Phase 1 SVG schematics (`tools/make_schematics.py`) and the controller schematic exported from KiCad |
 | [firmware/](firmware/) | ESP32-S3 Arduino sketches (loggers, sniffer, elbow controllers) |
-| [tools/](tools/) | `deploy-freddy.sh` (pull, build and install the firmware over WiFi), `freddy-sound.py` (stream, upload and play sound), `freddy-spotify.sh` (Freddy as a Spotify Connect speaker), `elbow_frame.py` (build and check frames), schematic generators, `kicad/` (generates the controller's KiCad project and enclosure from `design.py`) |
+| [tools/](tools/) | `deploy-freddy.sh` (pull, build and install the firmware over WiFi), `freddy-sound.py` (stream, upload and play sound), `freddy-spotify.sh` (Freddy as a Spotify Connect speaker), `voice/make_espeak_bundle.py` (the English eSpeak-NG bundle built into the firmware), `elbow_frame.py` (build and check frames), schematic generators, `kicad/` (generates the controller's KiCad project and enclosure from `design.py`) |
 | [captures/](captures/) | Raw logs from the stock board, used for the analysis |
 
 ## Quick start: move an elbow

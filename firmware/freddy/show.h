@@ -7,7 +7,8 @@
 //
 // Each step is an API command run at time t (seconds from the start): "do" is the command name and
 // the other fields are its arguments (shoulder, elbow, eyes, leds, home). Steps on different parts
-// overlap naturally. {"do":"sound","clip":"laugh"} plays a clip; "say" steps are skipped until voice (milestone 4).
+// overlap naturally. {"do":"sound","clip":"laugh"} plays a clip. {"do":"say","text":"...","voice":"creepy"}
+// is spoken: the page renders it to a clip ("_say-xxxxxxxx") when the show is saved and adds "clip".
 #pragma once
 #include <Arduino.h>
 

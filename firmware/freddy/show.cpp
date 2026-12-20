@@ -55,6 +55,7 @@ static bool validate(JsonDocument &d, String &err) {
     const char *d2 = s["do"] | "";
     if (!knownDo(d2)) { err = "step " + String(i) + ": unknown \"do\": \"" + String(d2) + "\""; return false; }
     if (!strcmp(d2, "sound") && !s["clip"].is<const char *>() && !(s["stop"] | false)) { err = "step " + String(i) + ": sound needs \"clip\""; return false; }
+    if (!strcmp(d2, "say") && !s["text"].is<const char *>()) { err = "step " + String(i) + ": say needs \"text\""; return false; }
   }
   return true;
 }
@@ -204,15 +205,18 @@ void showStep(uint32_t now) {
     int idx = order[next] + 1;
     next++;
     const char *what = s["do"] | "";
-    if (!strcmp(what, "say")) {
-      if (!skippedAudio) { skippedAudio = true; logf("show: \"say\" steps are skipped until voice is added"); }
-      continue;
+    if (!strcmp(what, "say")) {         // rendered to a clip by the page when the show was saved
+      if (!s["clip"].is<const char *>()) {
+        if (!skippedAudio) { skippedAudio = true; logf("show: a \"say\" step has no clip (save the show from the Shows tab to make it)"); }
+        continue;
+      }
+      what = "sound";
     }
-    if (!strcmp(what, "sound") && s["clip"].is<const char *>())
+    if ((!strcmp(what, "sound") || !strcmp(s["do"] | "", "say")) && s["clip"].is<const char *>())
       movesEndT = max(movesEndT, s["t"].as<float>() + audioClipSeconds(s["clip"]));
     // The step as an API command: "do" becomes "cmd", "t" is dropped.
     JsonDocument c;
-    for (JsonPair p : s) if (strcmp(p.key().c_str(), "t") && strcmp(p.key().c_str(), "do")) c[p.key()] = p.value();
+    for (JsonPair p : s) if (strcmp(p.key().c_str(), "t") && strcmp(p.key().c_str(), "do") && strcmp(p.key().c_str(), "text") && strcmp(p.key().c_str(), "voice")) c[p.key()] = p.value();
     c["cmd"] = what;
     if (!strcmp(what, "elbow")) movesEndT = max(movesEndT, s["t"].as<float>() + (s["ms"] | 1500) / 1000.0f);
     String r = apiShowCommand(c.as<JsonObjectConst>());

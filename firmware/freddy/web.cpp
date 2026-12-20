@@ -16,6 +16,7 @@
 #include "page.h"
 #include "show.h"
 #include "audio.h"
+#include "espeak_bundle.h"
 #include <LittleFS.h>
 
 static AsyncWebServer server(80);
@@ -136,6 +137,21 @@ static void setupServer() {
       if (index == 0) { r->_tempObject = calloc(total + 1, 1); }   // freed by the server
       if (r->_tempObject && index + len <= total) memcpy((char *)r->_tempObject + index, data, len);
     });
+
+  // eSpeak-NG for the page's type-to-speak (English only, gzipped, built into the firmware).
+  // Revalidated by ETag, so a firmware update with a new bundle is picked up.
+  auto bundle = [](const char *type, const uint8_t *gz, size_t len) {
+    return [type, gz, len](AsyncWebServerRequest *r) {
+      if (r->hasHeader("If-None-Match") && r->header("If-None-Match") == "\"" ESPEAK_TAG "\"") { r->send(304); return; }
+      AsyncWebServerResponse *res = r->beginResponse(200, type, gz, len);
+      res->addHeader("Content-Encoding", "gzip");
+      res->addHeader("Cache-Control", "no-cache");
+      res->addHeader("ETag", "\"" ESPEAK_TAG "\"");
+      r->send(res);
+    };
+  };
+  server.on("/espeak-ng.js", HTTP_GET, bundle("text/javascript", ESPEAK_JS_GZ, sizeof ESPEAK_JS_GZ));
+  server.on("/espeak-ng.data", HTTP_GET, bundle("application/octet-stream", ESPEAK_DATA_GZ, sizeof ESPEAK_DATA_GZ));
 
   // Sound clips: GET /clips (list + free space), GET /clip?name=x (the WAV), POST /clip?name=x
   // (body: a 16-bit PCM WAV; the page converts anything the browser can decode), DELETE /clip?name=x

@@ -64,6 +64,8 @@ textarea{width:100%;min-height:380px;padding:10px;border-radius:10px;border:1px 
   font:13px/1.45 ui-monospace,monospace;tab-size:2;resize:vertical}
 .showrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .showrow div{flex:1;min-width:0}.showrow .btn{min-height:40px;padding:0 12px}
+textarea.say{min-height:72px;font-size:16px;line-height:1.4;font-family:inherit}
+.inp{flex:2;min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
 pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
 @media (max-width:640px){.arms{grid-template-columns:1fr}nav{margin-left:0;width:100%}}
 </style>
@@ -129,6 +131,21 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
     <div class="sub" id="audioText">&nbsp;</div>
   </div>
   <div class="card">
+    <h2>Say something</h2>
+    <textarea id="sayText" class="say" placeholder="I always come back." autocapitalize="sentences"></textarea>
+    <div class="row" id="voices"><button class="btn sel" data-voice="creepy">Creepy</button><button class="btn" data-voice="demon">Demon</button>
+      <button class="btn" data-voice="robot">Robot</button><button class="btn" data-voice="plain">Plain</button></div>
+    <div class="row"><button class="btn primary" id="sayGo">Say it</button><button class="btn" id="sayHear">Hear it here</button></div>
+    <div class="row"><input id="sayName" class="inp" placeholder="sound name" autocapitalize="off" autocorrect="off"><button class="btn" id="saySave">Save as sound</button></div>
+    <div class="sub" id="sayMsg">&nbsp;</div>
+  </div>
+  <div class="card hide" id="talkCard">
+    <h2>Talk as Freddy</h2>
+    <div class="sub">Your voice through the same effects (pick one above), out of Freddy's speaker. About half a second behind, so take turns.</div>
+    <div class="row"><button class="btn primary" id="talk">Start talking</button></div>
+    <div class="bar"><i id="talkLevel"></i></div><div class="sub" id="talkMsg">&nbsp;</div>
+  </div>
+  <div class="card">
     <h2>Everything</h2>
     <div class="row"><button class="btn primary" id="homeAll">Home everything</button></div>
     <div class="sub">Elbows out, arms down until they touch, eyes to center.</div>
@@ -151,6 +168,7 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
 {"t": 3,   "do": "leds", "effect": "off|steady|breathe|flicker|stock_flicker", "level": 0..100}
 {"t": 9,   "do": "home"}
 {"t": 4,   "do": "sound", "clip": "laugh"}     (a clip from the Sounds tab)   {"t": 9, "do": "sound", "stop": true}
+{"t": 5,   "do": "say", "text": "Come closer", "voice": "creepy|demon|robot|plain"}   (spoken when you save)
 Raising takes about 3.7 s (right) and 4.4 s (left); lowering about 2.5 to 3 s.</pre></details>
   </div>
 </section>
@@ -296,9 +314,11 @@ async function loadShows(){try{shows=await (await fetch('/shows')).json()}catch(
   $$('[data-edit]').forEach(b=>b.onclick=()=>editShow(b.dataset.edit))}
 async function editShow(n){const r=await fetch('/show?name='+encodeURIComponent(n));if(!r.ok){toast('Couldn\'t open '+n);return}
   $('#edName').value=n;$('#edText').value=await r.text();$('#edMsg').textContent='\u00a0'}
-async function saveShow(){const n=$('#edName').value.trim(),t=$('#edText').value;
+async function saveShow(){const n=$('#edName').value.trim();let t=$('#edText').value,obj;
   if(!/^[a-z0-9_-]{1,24}$/.test(n)){$('#edMsg').textContent='File name: 1 to 24 of a-z, 0-9, _ and -';return false}
-  try{JSON.parse(t)}catch(e){$('#edMsg').textContent='Not valid JSON: '+e.message;return false}
+  try{obj=JSON.parse(t)}catch(e){$('#edMsg').textContent='Not valid JSON: '+e.message;return false}
+  try{if(await renderSays(obj,x=>$('#edMsg').textContent=x)){t=JSON.stringify(obj,null,2);$('#edText').value=t}}
+  catch(e){$('#edMsg').textContent='Not saved: '+(e.message||e);return false}
   const r=await fetch('/show?name='+encodeURIComponent(n),{method:'POST',headers:{'Content-Type':'application/json'},body:t});
   const msg=await r.text();$('#edMsg').textContent=r.ok?'Saved':'Not saved: '+msg;if(r.ok)loadShows();return r.ok}
 $('#edSave').onclick=saveShow;
@@ -317,6 +337,7 @@ $('#clipPlay').onclick=()=>{const c=$('#clipSel').value;if(c)send({cmd:'sound',c
 $('#clipStop').onclick=()=>send({cmd:'sound',stop:true});
 async function loadClips(){let d;try{d=await (await fetch('/clips')).json()}catch(e){toast('Couldn\'t load sounds');return}
   const sel=$('#clipSel'),cur=sel.value;
+  d.clips=d.clips.filter(c=>c.name[0]!=='_');   // _say-... are spoken lines made for shows
   sel.innerHTML=d.clips.map(c=>`<option value="${esc(c.name)}">${esc(c.name)} (${c.seconds.toFixed(1)} s)</option>`).join('')||'<option value="">(no sounds yet)</option>';
   if(d.clips.some(c=>c.name===cur))sel.value=cur;
   $('#clipList').innerHTML=d.clips.map(c=>`<div class="showrow"><div><b>${esc(c.name)}</b><div class="sub">${c.seconds.toFixed(1)} s \u00b7 ${Math.round(c.bytes/1024)} KB</div></div>
@@ -335,13 +356,14 @@ async function toWav(file,normalize){
   const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext,oac=new OAC(1,len,rate);
   const src=oac.createBufferSource();src.buffer=audio;src.connect(oac.destination);src.start(0);
   const out=await new Promise(ok=>{oac.oncomplete=e=>ok(e.renderedBuffer);const p=oac.startRendering();if(p&&p.then)p.then(ok)});
-  const d=out.getChannelData(0);let peak=0;for(let i=0;i<d.length;i++)peak=Math.max(peak,Math.abs(d[i]));
+  return {blob:wavBlob(out.getChannelData(0),rate,normalize),seconds:len/rate}}
+function wavBlob(d,rate,normalize){const len=d.length;let peak=0;for(let i=0;i<len;i++)peak=Math.max(peak,Math.abs(d[i]));
   const g=normalize&&peak>0.001?0.95/peak:1,buf=new ArrayBuffer(44+len*2),v=new DataView(buf);
   const str=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
   str(0,'RIFF');v.setUint32(4,36+len*2,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
   v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,len*2,true);
   for(let i=0;i<len;i++)v.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,d[i]*g))*32767),true);
-  return {blob:new Blob([buf],{type:'audio/wav'}),seconds:len/rate}}
+  return new Blob([buf],{type:'audio/wav'})}
 $('#clipUp').onclick=async()=>{const f=$('#clipFile').files[0],n=$('#clipName').value.trim(),msg=$('#clipMsg');
   if(!f){msg.textContent='Pick a file first';return}
   if(!/^[a-z0-9_-]{1,24}$/.test(n)){msg.textContent='Name: 1 to 24 of a-z, 0-9, _ and -';return}
@@ -354,6 +376,88 @@ $('#clipUp').onclick=async()=>{const f=$('#clipFile').files[0],n=$('#clipName').
     if(x.status===200){$('#clipFile').value='';$('#clipName').value='';loadClips()}};
   x.onerror=()=>{msg.textContent='Upload failed'};x.send(w.blob)};
 loadClips();
+
+// voice: eSpeak-NG (WebAssembly, served by Freddy) plus WebAudio effects
+const VOICES={
+  creepy:{v:'en-us+Mr serious',rate:125,pitch:20,shift:0.85,reverb:0.35,dist:0,ring:0,lp:3800},
+  demon:{v:'en-us+Demonic',rate:145,pitch:15,shift:0.7,reverb:0.18,dist:12,ring:0,lp:3400},
+  robot:{v:'en-us+UniRobot',rate:155,pitch:45,shift:1,reverb:0.1,dist:0,ring:55,lp:6000},
+  plain:{v:'en-us',rate:160,pitch:50,shift:1,reverb:0,dist:0,ring:0,lp:7600}};
+let voice='creepy',espeakW=null;
+const AC=window.AudioContext||window.webkitAudioContext,OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+$$('[data-voice]').forEach(b=>b.onclick=()=>{voice=b.dataset.voice;$$('[data-voice]').forEach(x=>x.classList.toggle('sel',x===b))});
+async function espeak(){if(!espeakW){const M=(await import('/espeak-ng.js')).default,m=await M();espeakW=new m.eSpeakNGWorker()}return espeakW}
+function hash8(t){let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')}
+function distCurve(k){const n=2048,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=(1+k)*x/(1+k*Math.abs(x))}return c}
+function impulse(ctx,secs){const n=Math.floor(ctx.sampleRate*secs),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);return b}
+function effects(ctx,input,p,out){   // input -> [ring] -> [distortion] -> lowpass -> out (dry) + reverb (wet)
+  let n=input;
+  if(p.ring){const g=ctx.createGain();g.gain.value=0;const o=ctx.createOscillator();o.frequency.value=p.ring;o.connect(g.gain);o.start();n.connect(g);n=g}
+  if(p.dist){const w=ctx.createWaveShaper();w.curve=distCurve(p.dist);w.oversample='2x';n.connect(w);n=w}
+  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=Math.min(p.lp,ctx.sampleRate*0.45);n.connect(lp);lp.connect(out);
+  if(p.reverb&&ctx.createConvolver){const cv=ctx.createConvolver();cv.buffer=impulse(ctx,2);const wet=ctx.createGain();wet.gain.value=p.reverb;lp.connect(cv);cv.connect(wet);wet.connect(out)}
+}
+// Text -> Float32 samples at 16 kHz, through the voice's effects.
+async function speak(text,key){const p=VOICES[key],w=await espeak();
+  w.set_voice(p.v);w.set_rate(Math.round(p.rate/p.shift));w.set_pitch(p.pitch);   // faster, then slowed back down by the pitch shift
+  const chunks=[];w.synthesize(text,s=>{if(s&&s.length)chunks.push(s)});
+  const n=chunks.reduce((a,c)=>a+c.length,0);if(!n)throw new Error('nothing to say');
+  const sr=w.get_samplerate(),rate=16000,len=Math.ceil((n/sr/p.shift+(p.reverb?1.2:0.1))*rate),oac=new OAC(1,len,rate);
+  const b=oac.createBuffer(1,n,sr),d=b.getChannelData(0);let k=0;for(const c of chunks)for(let i=0;i<c.length;i++)d[k++]=c[i]/32768;
+  const src=oac.createBufferSource();src.buffer=b;src.playbackRate.value=p.shift;effects(oac,src,p,oac.destination);src.start(0);
+  const out=await new Promise(ok=>{oac.oncomplete=e=>ok(e.renderedBuffer);const r=oac.startRendering();if(r&&r.then)r.then(ok)});
+  return out.getChannelData(0)}
+async function upClip(name,blob){const r=await fetch('/clip?name='+encodeURIComponent(name),{method:'POST',headers:{'Content-Type':'audio/wav'},body:blob});
+  if(!r.ok)throw new Error(await r.text());}
+function sayText(){const t=$('#sayText').value.trim();if(!t){$('#sayMsg').textContent='Type something first';return null}return t}
+$('#sayGo').onclick=async()=>{const t=sayText();if(!t)return;const m=$('#sayMsg');
+  try{m.textContent='Making the voice...';const d=await speak(t,voice);m.textContent='Sending...';
+    await upClip('_say',wavBlob(d,16000,true));send({cmd:'sound',clip:'_say'});m.textContent='\u00a0'}catch(e){m.textContent='Couldn\'t: '+(e.message||e)}};
+$('#sayHear').onclick=async()=>{const t=sayText();if(!t)return;const ac=new AC();   // made inside the tap, for iOS
+  try{const d=await speak(t,voice),b=ac.createBuffer(1,d.length,16000);b.getChannelData(0).set(d);let pk=0;for(const x of d)pk=Math.max(pk,Math.abs(x));
+    const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=pk>0.001?0.95/pk:1;s.buffer=b;s.connect(g);g.connect(ac.destination);s.onended=()=>ac.close();s.start()}
+  catch(e){$('#sayMsg').textContent='Couldn\'t: '+(e.message||e)}};
+$('#saySave').onclick=async()=>{const t=sayText();if(!t)return;const n=$('#sayName').value.trim(),m=$('#sayMsg');
+  if(!/^[a-z0-9-][a-z0-9_-]{0,23}$/.test(n)){m.textContent='Name: 1 to 24 of a-z, 0-9, _ and -';return}
+  try{m.textContent='Making the voice...';await upClip(n,wavBlob(await speak(t,voice),16000,true));m.textContent=`Saved as "${n}"`;$('#sayName').value='';loadClips()}
+  catch(e){m.textContent='Couldn\'t: '+(e.message||e)}};
+// Shows: "say" steps become clips named from their text and voice, made when the show is saved.
+async function renderSays(obj,msg){const steps=Array.isArray(obj.steps)?obj.steps:[],says=steps.filter(s=>s&&s.do==='say');
+  if(!says.length)return false;
+  const have=new Set((await (await fetch('/clips')).json()).clips.map(c=>c.name));let changed=false;
+  for(const s of says){if(typeof s.text!=='string'||!s.text.trim())throw new Error('a say step needs "text"');
+    const v=s.voice||'creepy';if(!VOICES[v])throw new Error(`unknown voice "${v}" (creepy, demon, robot, plain)`);
+    const name='_say-'+hash8(v+'|'+s.text);if(s.clip!==name){s.clip=name;changed=true}
+    if(!have.has(name)){msg('Speaking: '+s.text);await upClip(name,wavBlob(await speak(s.text,v),16000,true));have.add(name)}}
+  return changed}
+
+// Talk as Freddy: only over HTTPS (browsers only give the microphone to secure pages).
+if(window.isSecureContext&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)$('#talkCard').classList.remove('hide');
+class Shifter{   // granular pitch shift: two crossfaded taps sweeping a short delay line
+  constructor(rate,ratio){this.N=Math.round(rate*0.04);this.b=new Float32Array(this.N*2+4);this.w=0;this.ph=0;this.r=ratio}
+  run(x,y){const b=this.b,L=b.length,N=this.N,r=this.r;
+    for(let i=0;i<x.length;i++){b[this.w]=x[i];let s=0;
+      for(let o=0;o<2;o++){const d=(this.ph+o*N/2)%N,g=Math.sin(Math.PI*d/N)**2;let p=this.w-d-1;if(p<0)p+=L;const p0=Math.floor(p),f=p-p0;s+=g*(b[p0]*(1-f)+b[(p0+1)%L]*f)}
+      y[i]=s;this.ph+=1-r;if(this.ph>=N)this.ph-=N;if(this.ph<0)this.ph+=N;this.w=(this.w+1)%L}}}
+let talk=null;
+async function talkStart(){const ac=new AC(),m=$('#talkMsg');
+  let mic;try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){ac.close();m.textContent='No microphone: '+(e.message||e);return}
+  const p=VOICES[voice],src=ac.createMediaStreamSource(mic),mix=ac.createGain(),proc=ac.createScriptProcessor(2048,1,1),mute=ac.createGain();
+  mute.gain.value=0;effects(ac,src,{...p,reverb:0},mix);mix.connect(proc);proc.connect(mute);mute.connect(ac.destination);
+  const sh=new Shifter(ac.sampleRate,p.shift),step=ac.sampleRate/16000,tmp=new Float32Array(2048);let pos=0;
+  proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);if(p.shift!==1)sh.run(x,tmp);else tmp.set(x);
+    let pk=0;for(const v of tmp)pk=Math.max(pk,Math.abs(v));$('#talkLevel').style.width=Math.min(100,pk*140)+'%';
+    const out=[];for(;pos<tmp.length;pos+=step){const i=Math.floor(pos),f=pos-i,b=i+1<tmp.length?tmp[i+1]:tmp[i];   // to 16 kHz (the lowpass already removed what would alias)
+      out.push(Math.max(-32768,Math.min(32767,Math.round((tmp[i]*(1-f)+b*f)*2*32767))))}
+    pos-=tmp.length;
+    if(ws&&ws.readyState===1&&out.length)ws.send(new Int16Array(out).buffer)};
+  send({cmd:'stream',rate:16000,buffer_ms:200});
+  talk={ac,mic};$('#talk').textContent='Stop talking';m.textContent='Talking: '+voice}
+function talkStop(){if(!talk)return;send({cmd:'stream_end'});talk.mic.getTracks().forEach(t=>t.stop());talk.ac.close();talk=null;
+  $('#talk').textContent='Start talking';$('#talkLevel').style.width='0';$('#talkMsg').textContent='\u00a0'}
+$('#talk').onclick=()=>talk?talkStop():talkStart();
 
 // settings
 $('#unlock').onclick=()=>{pin=$('#pinIn').value;send({cmd:'unlock',pin})};

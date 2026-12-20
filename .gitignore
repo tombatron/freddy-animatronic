@@ -12,3 +12,4 @@ fp-info-cache
 _autosave-*
 *.lck
 hardware/controller/fab/gerbers/
+tools/voice/out/
