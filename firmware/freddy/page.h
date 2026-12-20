@@ -135,6 +135,9 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
     <textarea id="sayText" class="say" placeholder="I always come back." autocapitalize="sentences"></textarea>
     <div class="row" id="voices"><button class="btn sel" data-voice="creepy">Creepy</button><button class="btn" data-voice="demon">Demon</button>
       <button class="btn" data-voice="robot">Robot</button><button class="btn" data-voice="plain">Plain</button></div>
+    <div class="row"><select class="btn" id="sayModel" style="flex:1">
+      <option value="ryan">Ryan (deep, American)</option><option value="joe">Joe (American)</option><option value="norman">Norman (older, American)</option>
+      <option value="alan">Alan (British)</option><option value="northern">Northern English</option><option value="espeak">Classic robot (instant, no download)</option></select></div>
     <div class="row"><button class="btn primary" id="sayGo">Say it</button><button class="btn" id="sayHear">Hear it here</button></div>
     <div class="row"><input id="sayName" class="inp" placeholder="sound name" autocapitalize="off" autocorrect="off"><button class="btn" id="saySave">Save as sound</button></div>
     <div class="sub" id="sayMsg">&nbsp;</div>
@@ -168,7 +171,8 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
 {"t": 3,   "do": "leds", "effect": "off|steady|breathe|flicker|stock_flicker", "level": 0..100}
 {"t": 9,   "do": "home"}
 {"t": 4,   "do": "sound", "clip": "laugh"}     (a clip from the Sounds tab)   {"t": 9, "do": "sound", "stop": true}
-{"t": 5,   "do": "say", "text": "Come closer", "voice": "creepy|demon|robot|plain"}   (spoken when you save)
+{"t": 5,   "do": "say", "text": "Come closer", "voice": "creepy|demon|robot|plain", "speaker": "ryan|joe|norman|alan|northern|espeak"}
+           (spoken when you save; speaker defaults to ryan)
 Raising takes about 3.7 s (right) and 4.4 s (left); lowering about 2.5 to 3 s.</pre></details>
   </div>
 </section>
@@ -395,16 +399,66 @@ function effects(ctx,input,p,out){   // input -> [ring] -> [distortion] -> lowpa
   let n=input;
   if(p.ring){const g=ctx.createGain();g.gain.value=0;const o=ctx.createOscillator();o.frequency.value=p.ring;o.connect(g.gain);o.start();n.connect(g);n=g}
   if(p.dist){const w=ctx.createWaveShaper();w.curve=distCurve(p.dist);w.oversample='2x';n.connect(w);n=w}
-  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=Math.min(p.lp,ctx.sampleRate*0.45);n.connect(lp);lp.connect(out);
-  if(p.reverb&&ctx.createConvolver){const cv=ctx.createConvolver();cv.buffer=impulse(ctx,2);const wet=ctx.createGain();wet.gain.value=p.reverb;lp.connect(cv);cv.connect(wet);wet.connect(out)}
+  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=Math.min(p.lp,ctx.sampleRate*0.45);n.connect(lp);
+  const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=90;lp.connect(hp);hp.connect(out);   // no rumble or DC: the speaker can't use it
+  if(p.reverb&&ctx.createConvolver){const cv=ctx.createConvolver();cv.buffer=impulse(ctx,2);const wet=ctx.createGain();wet.gain.value=p.reverb;hp.connect(cv);cv.connect(wet);wet.connect(out)}
 }
+// Piper: natural neural voices (onnxruntime-web from a CDN, voice models from Hugging Face), downloaded once
+// per voice (about 63 MB) and kept in IndexedDB. eSpeak supplies the phonemes, as in Piper itself.
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/',PIPER='https://huggingface.co/rhasspy/piper-voices/resolve/main/';
+const MODELS={ryan:'en_US-ryan-medium',joe:'en_US-joe-medium',norman:'en_US-norman-medium',alan:'en_GB-alan-medium',northern:'en_GB-northern_english_male-medium'};
+const NAMES={ryan:'Ryan',joe:'Joe',norman:'Norman',alan:'Alan',northern:'Northern English',espeak:'Classic robot'};
+let model='ryan';try{model=localStorage.getItem('freddyModel')||'ryan'}catch(e){}
+if(!MODELS[model]&&model!=='espeak')model='ryan';$('#sayModel').value=model;
+$('#sayModel').onchange=()=>{model=$('#sayModel').value;try{localStorage.setItem('freddyModel',model)}catch(e){}
+  $('#sayMsg').textContent=model==='espeak'?'\u00a0':`${NAMES[model]} downloads once (about 63 MB) the first time it speaks.`};
+const sessions={};let ortP=null;
+function idb(){return new Promise((ok,bad)=>{const r=indexedDB.open('freddy-voices',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error)})}
+async function idbGet(k){try{const db=await idb();return await new Promise(ok=>{const q=db.transaction('files').objectStore('files').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}}
+async function idbPut(k,v){try{const db=await idb();await new Promise(ok=>{const t=db.transaction('files','readwrite');t.objectStore('files').put(v,k);t.oncomplete=ok;t.onerror=ok})}catch(e){}}
+async function download(url,onp){const r=await fetch(url);if(!r.ok)throw new Error('download failed ('+r.status+')');
+  const total=+r.headers.get('content-length')||0;if(!r.body||!total)return await r.arrayBuffer();
+  const rd=r.body.getReader(),buf=new Uint8Array(total);let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;buf.set(value,got);got+=value.length;onp&&onp(got/total)}
+  return buf.buffer}
+async function piper(key,say){if(sessions[key])return sessions[key];const id=MODELS[key],[lang,name,q]=id.split('-');
+  const url=`${PIPER}${lang.split('_')[0]}/${lang}/${name}/${q}/${id}`;
+  let cfg=await idbGet(id+'.json'),onnx=await idbGet(id);
+  if(!cfg||!onnx){say(`Downloading ${NAMES[key]}'s voice (first time only)...`);
+    cfg=await (await fetch(url+'.onnx.json')).json();
+    onnx=await download(url+'.onnx',f=>say(`Downloading ${NAMES[key]}'s voice (first time only): ${Math.round(f*100)}%`));
+    await idbPut(id,onnx);await idbPut(id+'.json',cfg)}
+  say('Warming up the voice...');
+  if(!ortP)ortP=import(ORT+'ort.wasm.min.mjs').then(o=>{o.env.wasm.wasmPaths=ORT;o.env.wasm.numThreads=1;return o});
+  const ort=await ortP,sess=await ort.InferenceSession.create(onnx,{executionProviders:['wasm']});
+  return sessions[key]={ort,sess,cfg}}
+// eSpeak IPA, one line per clause; the clause's punctuation comes from the text. Grouped into sentences like Piper does.
+async function phonemes(text){const w=await espeak();w.set_voice('en-us');
+  const lines=w.synthesize_ipa(text).ipa.split('\n').map(l=>l.replace(/_/g,'')).filter(l=>l.trim()),terms=text.match(/[.,;:!?]/g)||[];
+  const out=[];let cur='';lines.forEach((l,i)=>{const t=terms[i]||'';cur+=l+t;if(t&&'.!?'.includes(t)){out.push(cur);cur=''}else cur+=' '});
+  if(cur.trim())out.push(cur.trim());return out}
+async function raw(text,p,key,say){   // -> {data: Float32Array, rate}
+  if(key==='espeak'){const w=await espeak();
+    w.set_voice(p.v);w.set_rate(Math.round(p.rate/p.shift));w.set_pitch(p.pitch);   // faster, then slowed back down by the pitch shift
+    const chunks=[];w.synthesize(text,s=>{if(s&&s.length)chunks.push(s)});
+    const n=chunks.reduce((a,c)=>a+c.length,0),d=new Float32Array(n);let k=0;for(const c of chunks)for(let i=0;i<c.length;i++)d[k++]=c[i]/32768;
+    return {data:d,rate:w.get_samplerate()}}
+  const {ort,sess,cfg}=await piper(key,say),map=cfg.phoneme_id_map,inf=cfg.inference||{},sr=cfg.audio.sample_rate,parts=[];
+  say('Speaking...');
+  for(const s of await phonemes(text)){const ids=[...map['^'],...map['_']];
+    for(const ch of s.normalize('NFD'))if(map[ch])ids.push(...map[ch],...map['_']);
+    ids.push(...map['$']);
+    const r=await sess.run({input:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),
+      input_lengths:new ort.Tensor('int64',BigInt64Array.from([BigInt(ids.length)]),[1]),
+      scales:new ort.Tensor('float32',Float32Array.from([inf.noise_scale??0.667,(inf.length_scale??1)*p.shift,inf.noise_w??0.8]),[3])});   // spoken faster, slowed back by the pitch shift
+    parts.push(r.output.data,new Float32Array(Math.round(sr*0.15)))}
+  const n=parts.reduce((a,c)=>a+c.length,0),d=new Float32Array(n);let k=0;for(const c of parts){d.set(c,k);k+=c.length}
+  return {data:d,rate:sr}}
 // Text -> Float32 samples at 16 kHz, through the voice's effects.
-async function speak(text,key){const p=VOICES[key],w=await espeak();
-  w.set_voice(p.v);w.set_rate(Math.round(p.rate/p.shift));w.set_pitch(p.pitch);   // faster, then slowed back down by the pitch shift
-  const chunks=[];w.synthesize(text,s=>{if(s&&s.length)chunks.push(s)});
-  const n=chunks.reduce((a,c)=>a+c.length,0);if(!n)throw new Error('nothing to say');
-  const sr=w.get_samplerate(),rate=16000,len=Math.ceil((n/sr/p.shift+(p.reverb?1.2:0.1))*rate),oac=new OAC(1,len,rate);
-  const b=oac.createBuffer(1,n,sr),d=b.getChannelData(0);let k=0;for(const c of chunks)for(let i=0;i<c.length;i++)d[k++]=c[i]/32768;
+async function speak(text,key,mdl=model,say=()=>{}){const p=VOICES[key],{data:d0,rate:sr}=await raw(text,p,mdl,say),n=d0.length;
+  if(!n)throw new Error('nothing to say');
+  const rate=16000,len=Math.ceil((n/sr/p.shift+(p.reverb?1.2:0.1))*rate),oac=new OAC(1,len,rate);
+  const b=oac.createBuffer(1,n,sr);b.getChannelData(0).set(d0);
   const src=oac.createBufferSource();src.buffer=b;src.playbackRate.value=p.shift;effects(oac,src,p,oac.destination);src.start(0);
   const out=await new Promise(ok=>{oac.oncomplete=e=>ok(e.renderedBuffer);const r=oac.startRendering();if(r&&r.then)r.then(ok)});
   return out.getChannelData(0)}
@@ -412,15 +466,15 @@ async function upClip(name,blob){const r=await fetch('/clip?name='+encodeURIComp
   if(!r.ok)throw new Error(await r.text());}
 function sayText(){const t=$('#sayText').value.trim();if(!t){$('#sayMsg').textContent='Type something first';return null}return t}
 $('#sayGo').onclick=async()=>{const t=sayText();if(!t)return;const m=$('#sayMsg');
-  try{m.textContent='Making the voice...';const d=await speak(t,voice);m.textContent='Sending...';
+  try{m.textContent='Making the voice...';const d=await speak(t,voice,model,x=>m.textContent=x);m.textContent='Sending...';
     await upClip('_say',wavBlob(d,16000,true));send({cmd:'sound',clip:'_say'});m.textContent='\u00a0'}catch(e){m.textContent='Couldn\'t: '+(e.message||e)}};
 $('#sayHear').onclick=async()=>{const t=sayText();if(!t)return;const ac=new AC();   // made inside the tap, for iOS
-  try{const d=await speak(t,voice),b=ac.createBuffer(1,d.length,16000);b.getChannelData(0).set(d);let pk=0;for(const x of d)pk=Math.max(pk,Math.abs(x));
-    const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=pk>0.001?0.95/pk:1;s.buffer=b;s.connect(g);g.connect(ac.destination);s.onended=()=>ac.close();s.start()}
+  try{const d=await speak(t,voice,model,x=>$('#sayMsg').textContent=x),b=ac.createBuffer(1,d.length,16000);b.getChannelData(0).set(d);let pk=0;for(const x of d)pk=Math.max(pk,Math.abs(x));
+    const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=pk>0.001?0.95/pk:1;s.buffer=b;s.connect(g);g.connect(ac.destination);s.onended=()=>ac.close();s.start();$('#sayMsg').textContent='\u00a0'}
   catch(e){$('#sayMsg').textContent='Couldn\'t: '+(e.message||e)}};
 $('#saySave').onclick=async()=>{const t=sayText();if(!t)return;const n=$('#sayName').value.trim(),m=$('#sayMsg');
   if(!/^[a-z0-9-][a-z0-9_-]{0,23}$/.test(n)){m.textContent='Name: 1 to 24 of a-z, 0-9, _ and -';return}
-  try{m.textContent='Making the voice...';await upClip(n,wavBlob(await speak(t,voice),16000,true));m.textContent=`Saved as "${n}"`;$('#sayName').value='';loadClips()}
+  try{m.textContent='Making the voice...';await upClip(n,wavBlob(await speak(t,voice,model,x=>m.textContent=x),16000,true));m.textContent=`Saved as "${n}"`;$('#sayName').value='';loadClips()}
   catch(e){m.textContent='Couldn\'t: '+(e.message||e)}};
 // Shows: "say" steps become clips named from their text and voice, made when the show is saved.
 async function renderSays(obj,msg){const steps=Array.isArray(obj.steps)?obj.steps:[],says=steps.filter(s=>s&&s.do==='say');
@@ -428,8 +482,9 @@ async function renderSays(obj,msg){const steps=Array.isArray(obj.steps)?obj.step
   const have=new Set((await (await fetch('/clips')).json()).clips.map(c=>c.name));let changed=false;
   for(const s of says){if(typeof s.text!=='string'||!s.text.trim())throw new Error('a say step needs "text"');
     const v=s.voice||'creepy';if(!VOICES[v])throw new Error(`unknown voice "${v}" (creepy, demon, robot, plain)`);
-    const name='_say-'+hash8(v+'|'+s.text);if(s.clip!==name){s.clip=name;changed=true}
-    if(!have.has(name)){msg('Speaking: '+s.text);await upClip(name,wavBlob(await speak(s.text,v),16000,true));have.add(name)}}
+    const mdl=s.speaker||'ryan';if(!MODELS[mdl]&&mdl!=='espeak')throw new Error(`unknown speaker "${mdl}" (${Object.keys(NAMES).join(', ')})`);
+    const name='_say-'+hash8(mdl+'|'+v+'|'+s.text);if(s.clip!==name){s.clip=name;changed=true}
+    if(!have.has(name)){msg('Speaking: '+s.text);await upClip(name,wavBlob(await speak(s.text,v,mdl,msg),16000,true));have.add(name)}}
   return changed}
 
 // Talk as Freddy: only over HTTPS (browsers only give the microphone to secure pages).
