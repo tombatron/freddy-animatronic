@@ -252,8 +252,10 @@ static void stepOne(int side, uint32_t now) {
     if (s.homeEdgeAt && S.homeAfterMs > 0 && (s.phase == APPROACH || s.phase == HOMING) &&
         since(s.homeEdgeAt, now) >= S.homeAfterMs) { atBottom(side, "time after switch"); return; }
     if (s.dir > 0 && s.top) {
+      bool cal = s.phase == CAL_UP;  // (halt() resets the phase)
       halt(s); s.pos = 1;
-      if (s.phase == CAL_UP) {
+      logf("%s: at the top switch, %.2f s into the raise", shName(side), running0 / 1000.0f);
+      if (cal) {
         if (running0 < 800) { fault(shName(side), "calibration: top switch after %.2f s, too soon. Not saved", running0 / 1000.0f); return; }
         S.liftMs[side] = running0;
         run(s, CAL_DOWN, -1, S.lowerPct, true);
