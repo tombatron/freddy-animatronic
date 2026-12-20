@@ -9,6 +9,7 @@
 #include "eyes.h"
 #include "leds.h"
 #include "audio.h"
+#include "elbows.h"
 
 const size_t MAX_SHOW_BYTES = 32 * 1024;
 const int MAX_STEPS = 600;
@@ -20,6 +21,9 @@ static bool fsOk = false;
 static JsonDocument doc;              // the running show
 static int order[MAX_STEPS], nSteps = 0, next = 0;
 static bool running = false, rest = true, skippedAudio = false, faultsAtStart = false;
+static bool preparing = false;        // getting into the starting position before the clock starts
+static uint32_t prepAt = 0, prepMinMs = 0;
+static float from_ = 0;
 static char name_[25] = "";
 static uint32_t startAt = 0;
 static float length_ = 0, lastStepT = 0, movesEndT = 0;
@@ -142,7 +146,21 @@ bool showDelete(const char *name) {
   return ok;
 }
 
-bool showPlay(const char *name, String &err) {
+// A step as an API command: "do" becomes "cmd"; "t" and the say-only fields are dropped.
+static String runStep(JsonObject s, int elbowMs = 0) {
+  const char *what = s["do"] | "";
+  if (!strcmp(what, "say")) what = "sound";
+  JsonDocument c;
+  for (JsonPair p : s) {
+    const char *k = p.key().c_str();
+    if (strcmp(k, "t") && strcmp(k, "do") && strcmp(k, "text") && strcmp(k, "voice") && strcmp(k, "speaker") && strcmp(k, "speed")) c[k] = p.value();
+  }
+  c["cmd"] = what;
+  if (elbowMs) c["ms"] = elbowMs;
+  return apiShowCommand(c.as<JsonObjectConst>());
+}
+
+bool showPlay(const char *name, String &err, float from) {
   if (running) { err = "a show is already playing"; return false; }
   if (!bootDone()) { err = "still starting up"; return false; }
   if (!showNameOk(name)) { err = "bad show name"; return false; }
@@ -166,10 +184,43 @@ bool showPlay(const char *name, String &err) {
   next = 0; skippedAudio = false;
   strlcpy(name_, name, sizeof name_);
   ledsBefore = ledsEffect(); levelBefore = ledsLevel();
-  startAt = millis();
   faultsAtStart = hasFaults();
+
+  // Get into the starting position first: home everything, then (when starting part way in) put
+  // each part where the steps before that point leave it. Sounds before that point are skipped.
+  from_ = max(0.0f, from);
+  int elR = elbowPos(RIGHT), elL = elbowPos(LEFT);
+  homeAll();
+  enum { SH_R, SH_L, EL_R, EL_L, EYES, LEDS, N_PARTS };
+  int last[N_PARTS]; for (int &x : last) x = -1;
+  for (; next < nSteps && steps[order[next]]["t"].as<float>() < from_; next++) {
+    JsonObject st = steps[order[next]];
+    const char *d = st["do"] | "", *side = st["side"] | "R";
+    if (!strcmp(d, "home")) { for (int &x : last) if (x != LEDS) x = -1; continue; }
+    if (!strcmp(d, "shoulder")) {
+      if (strcmp(side, "L")) last[SH_R] = order[next];
+      if (strcmp(side, "R")) last[SH_L] = order[next];
+    } else if (!strcmp(d, "elbow")) last[strcmp(side, "L") ? EL_R : EL_L] = order[next];
+    else if (!strcmp(d, "eyes")) last[EYES] = order[next];
+    else if (!strcmp(d, "leds")) last[LEDS] = order[next];
+  }
+  for (int part = 0; part < N_PARTS; part++) {
+    if (last[part] < 0) continue;
+    JsonObject st = steps[last[part]];
+    if (part == SH_R || part == SH_L) {            // just that side, even if the step was "both"
+      shoulderTo(part == SH_R ? RIGHT : LEFT, !strcmp(st["to"] | "", "up") ? 1.0f : st["to"].is<float>() ? st["to"].as<float>() : 0.0f);
+      continue;
+    }
+    String r = runStep(st, (part == EL_R || part == EL_L) ? 800 : 0);
+    if (r.length()) logf("show: getting ready: %s", r.c_str());
+  }
+  // Wait at least long enough for the elbows (which don't report when they arrive) if they move.
+  prepMinMs = (elbowPos(RIGHT) != elR || elbowPos(LEFT) != elL) ? 1600 : 300;
+  prepAt = millis();
+  preparing = true;
   running = true;
-  logf("show \"%s\" playing", name_);
+  if (from_ > 0) logf("show \"%s\": getting ready to start at %.1f s", name_, from_);
+  else logf("show \"%s\": getting ready", name_);
   return true;
 }
 
@@ -191,13 +242,22 @@ void showStop(const char *why) {
 }
 
 bool showRunning() { return running; }
+bool showPreparing() { return running && preparing; }
 const char *showName() { return name_; }
-float showElapsed() { return running ? (millis() - startAt) / 1000.0f : 0; }
+float showElapsed() { return !running ? 0 : preparing ? from_ : (millis() - startAt) / 1000.0f; }
 float showLength() { return length_ > 0 ? length_ : max(movesEndT, lastStepT); }
 
 void showStep(uint32_t now) {
   if (!running) return;
   if (!faultsAtStart && hasFaults()) { stopAll("fault during the show"); return; }
+  if (preparing) {
+    bool moving = shoulderInfo(RIGHT).moving || shoulderInfo(LEFT).moving || strcmp(eyesInfo().phase, "seeking") == 0;
+    uint32_t waited = now - prepAt;
+    if ((moving || waited < prepMinMs) && waited < 15000) return;
+    preparing = false;
+    startAt = now - (uint32_t)(from_ * 1000);
+    logf("show \"%s\" playing", name_);
+  }
   float t = (now - startAt) / 1000.0f;
   JsonArray steps = doc["steps"];
   while (next < nSteps && steps[order[next]]["t"].as<float>() <= t) {
@@ -214,12 +274,8 @@ void showStep(uint32_t now) {
     }
     if ((!strcmp(what, "sound") || !strcmp(s["do"] | "", "say")) && s["clip"].is<const char *>())
       movesEndT = max(movesEndT, s["t"].as<float>() + audioClipSeconds(s["clip"]));
-    // The step as an API command: "do" becomes "cmd", "t" is dropped.
-    JsonDocument c;
-    for (JsonPair p : s) if (strcmp(p.key().c_str(), "t") && strcmp(p.key().c_str(), "do") && strcmp(p.key().c_str(), "text") && strcmp(p.key().c_str(), "voice")) c[p.key()] = p.value();
-    c["cmd"] = what;
     if (!strcmp(what, "elbow")) movesEndT = max(movesEndT, s["t"].as<float>() + (s["ms"] | 1500) / 1000.0f);
-    String r = apiShowCommand(c.as<JsonObjectConst>());
+    String r = runStep(s);
     if (r.length()) logf("show step %d (%s at %.1f s): %s", idx, what, s["t"].as<float>(), r.c_str());
     if (!running) return;              // the step stopped the show (e.g. a fault)
   }

@@ -70,13 +70,15 @@ textarea.say{min-height:72px;font-size:16px;line-height:1.4;font-family:inherit}
 .tl-in{position:relative}
 .lane{display:flex;height:46px;border-bottom:1px solid var(--line)}
 .lane.ruler{height:22px}
-.lab{position:sticky;left:0;z-index:2;flex:0 0 110px;width:110px;background:var(--card);font-size:12px;padding:4px 8px;display:flex;align-items:center;border-right:1px solid var(--line)}
+.lab{position:sticky;left:0;z-index:2;flex:0 0 110px;width:110px;box-sizing:border-box;background:var(--card);font-size:12px;padding:4px 8px;display:flex;align-items:center;border-right:1px solid var(--line)}
 .lt{position:relative;flex:none;touch-action:pan-x;height:100%}
 .tick{position:absolute;top:3px;font-size:10px;color:var(--mute);border-left:1px solid var(--line);padding-left:3px;height:16px}
 .blk{position:absolute;top:5px;height:34px;border-radius:8px;padding:0 8px;font-size:12px;line-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   color:#111;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}
 .blk.sel{outline:3px solid var(--ink)}
 .blk.shR,.blk.shL{background:#f4a259}.blk.elR,.blk.elL{background:#e9c46a}.blk.eyes{background:#8ecae6}.blk.leds{background:#cdb4db}.blk.snd{background:#95d5b2}.blk.all{background:#bbb}
+.from{position:absolute;top:0;bottom:0;width:2px;background:#2a9d8f;z-index:3;pointer-events:none}
+.lane.ruler .lt{cursor:pointer}
 .ph{position:absolute;top:0;bottom:0;width:2px;background:#e63946;z-index:3;pointer-events:none}
 .stepEd{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
 pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
@@ -178,7 +180,7 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
     <div class="row"><input id="bTitle" class="inp" placeholder="Show title"><input id="edName" class="inp" placeholder="file-name" autocapitalize="off" autocorrect="off" style="flex:1"></div>
     <div class="row"><button class="btn primary" id="edPlay">Save and play</button><button class="btn" id="edSave">Save</button>
       <button class="btn" id="bZoomOut" aria-label="Zoom out">&minus;</button><button class="btn" id="bZoomIn" aria-label="Zoom in">+</button></div>
-    <div class="sub">Tap a lane to add a step there. Drag a step to move it; tap it to change it.</div>
+    <div class="sub">Tap a lane to add a step there. Drag a step to move it; tap it to change it. Tap the time ruler to play from that point (Freddy gets into position first).</div>
     <div class="tl" id="tl"><div class="tl-in" id="tlIn"></div></div>
     <div class="stepEd hide" id="stepEd"></div>
     <div class="sub" id="edMsg">&nbsp;</div>
@@ -295,7 +297,7 @@ function render(m){st=m;$('#ver').textContent='v'+m.ver;
   if(dragging!==$('#vol')){$('#vol').value=au.vol;$('#volVal').textContent=au.vol+'%'}
   const sh=m.show;$('#play').disabled=!!sh;$('#showBar').style.width=sh?Math.min(100,100*sh.t/Math.max(sh.len,0.5))+'%':'0';
   if(typeof bShowState==='function')bShowState(sh);
-  $('#showText').textContent=sh?`Playing ${sh.name}: ${sh.t.toFixed(1)} of ${sh.len.toFixed(1)} s`:'\u00a0';
+  if(sh&&sh.prep){$('#showText').textContent=`Getting ready: ${sh.name}`}else $('#showText').textContent=sh?`Playing ${sh.name}: ${sh.t.toFixed(1)} of ${sh.len.toFixed(1)} s`:'\u00a0';
   for(const side of ['R','L']){const a=$(`.arm[data-side=${side}]`),s=m.shoulders[side],e=m.elbows[side];
     a.querySelector('.bar i').style.width=(s.pos*100)+'%';
     a.querySelector('.sh-text').textContent=(s.homed?'':'position unknown \u00b7 ')+s.phase+(s.phase!=='idle'?' \u00b7 '+s.amps.toFixed(2)+' A':'');
@@ -335,7 +337,8 @@ $('#play').onclick=()=>{const n=$('#showSel').value;if(n)send({cmd:'show',name:n
 
 const LANES=[['shR',"Right arm"],['elR','Right elbow'],['shL','Left arm'],['elL','Left elbow'],['eyes','Eyes'],['leds','Eye lights'],['snd','Sound & voice'],['all','Everything']];
 const LAB=110;   // label column, px
-let B={title:'',extra:{},steps:[]},bSel=-1,pps=70,dirty=false,clipSecs={};
+let B={title:'',extra:{},steps:[]},bSel=-1,pps=70,dirty=false,clipSecs={},bFrom=0;
+function bFromSet(t){bFrom=t<0.3?0:Math.round(t*10)/10;$('#edPlay').textContent=bFrom?`Save and play from ${bFrom} s`:'Save and play';bDraw()}
 const laneOf=s=>s.do==='shoulder'?(s.side==='L'?'shL':'shR'):s.do==='elbow'?(s.side==='L'?'elL':'elR'):s.do==='eyes'?'eyes':s.do==='leds'?'leds':(s.do==='sound'||s.do==='say')?'snd':'all';
 function lim(side){const e=st&&st.elbows&&st.elbows[side];return e?[e.min,e.max]:side==='L'?[-690,-120]:[-700,290]}
 function dur(s){switch(s.do){
@@ -362,14 +365,14 @@ function bJson(){const o={name:$('#bTitle').value.trim()||$('#edName').value.tri
 function bLoad(obj,name){const {name:title,steps,rest,...extra}=obj||{};B={title:title||'',extra,steps:Array.isArray(steps)?steps.map(s=>({...s,t:+s.t||0})):[]};
   $('#bTitle').value=B.title;$('#edName').value=name||'';$('#bRest').checked=rest!==false;bSel=-1;markDirty(false);bDraw();bEdit()}
 function bDraw(){const end=Math.max(bEnd()+4,20),W=Math.ceil(end*pps),tick=pps>=40?1:pps>=20?2:5;
-  let h=`<div class="lane ruler"><div class="lab"></div><div class="lt" style="width:${W}px">`;
+  let h=`<div class="lane ruler"><div class="lab">${bFrom?'from '+bFrom+' s':''}</div><div class="lt" data-lane="ruler" style="width:${W}px">`;
   for(let t=0;t<=end;t+=tick)h+=`<span class="tick" style="left:${t*pps}px">${t}s</span>`;
   h+='</div></div>';
   for(const [id,name] of LANES){h+=`<div class="lane"><div class="lab">${name}</div><div class="lt" data-lane="${id}" style="width:${W}px">`;
     B.steps.forEach((s,i)=>{if(laneOf(s)!==id)return;const w=Math.max(28,dur(s)*pps);
       h+=`<div class="blk ${id}${i===bSel?' sel':''}" data-i="${i}" style="left:${s.t*pps}px;width:${w}px">${esc(label(s))}</div>`});
     h+='</div></div>'}
-  h+=`<div class="ph hide" id="ph"></div>`;
+  h+=`<div class="ph hide" id="ph"></div>`+(bFrom?`<div class="from" style="left:${LAB+bFrom*pps}px"></div>`:'');
   $('#tlIn').innerHTML=h;$('#tlIn').style.width=(W+LAB)+'px';
   if($('#jsonBox').open)$('#edText').value=JSON.stringify(bJson(),null,2)}
 // Touch: drag a step to move it (0.1 s steps), tap it to edit; tap an empty spot on a lane to add one there.
@@ -382,7 +385,8 @@ $('#tl').addEventListener('pointermove',e=>{if(!drag||!drag.blk)return;const dx=
 $('#tl').addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d)return;
   if(d.blk){const i=+d.blk.dataset.i;if(d.moved){markDirty();bSel=i;bDraw();bEdit()}else{bSel=i;bDraw();bEdit()}return}
   if(Math.abs(e.clientX-d.x)>6||Math.abs(e.clientY-d.y)>6||Date.now()-d.at>700)return;   // that was a scroll
-  const r=d.tr.getBoundingClientRect(),t=Math.max(0,Math.round((e.clientX-r.left)/pps*10)/10);bAdd(d.tr.dataset.lane,t)});
+  const r=d.tr.getBoundingClientRect(),t=Math.max(0,Math.round((e.clientX-r.left)/pps*10)/10);
+  if(d.tr.dataset.lane==='ruler')bFromSet(t);else bAdd(d.tr.dataset.lane,t)});
 $('#tl').addEventListener('pointercancel',()=>{if(drag&&drag.blk&&drag.moved){markDirty();bDraw()}drag=null});
 function bAdd(lane,t){const R=lim('R'),L=lim('L'),s=
   lane==='shR'?{do:'shoulder',side:'R',to:'up'}:lane==='shL'?{do:'shoulder',side:'L',to:'up'}:
@@ -439,7 +443,7 @@ function bEdit(){const box=$('#stepEd'),s=B.steps[bSel];if(!s){box.classList.add
 async function clipsForBuilder(){try{const d=await (await fetch('/clips')).json();clipSecs={};d.clips.forEach(c=>clipSecs[c.name]=c.seconds)}catch(e){}}
 async function editShow(n){const r=await fetch('/show?name='+encodeURIComponent(n));if(!r.ok){toast('Couldn\'t open '+n);return}
   await clipsForBuilder();let o;try{o=JSON.parse(await r.text())}catch(e){toast(n+' isn\'t valid JSON');return}
-  bLoad(o,n);$('#edMsg').textContent='\u00a0';$('#builder').scrollIntoView({behavior:'smooth'})}
+  bLoad(o,n);bFromSet(0);$('#edMsg').textContent='\u00a0';$('#builder').scrollIntoView({behavior:'smooth'})}
 async function saveShow(){const n=$('#edName').value.trim(),m=$('#edMsg');
   if(!/^[a-z0-9_-]{1,24}$/.test(n)){m.textContent='File name: 1 to 24 of a-z, 0-9, _ and -';$('#edName').focus();return false}
   if(!B.steps.length){m.textContent='Add a step first: tap a lane';return false}
@@ -450,7 +454,7 @@ async function saveShow(){const n=$('#edName').value.trim(),m=$('#edMsg');
   const msg=await r.text();m.textContent=r.ok?'Saved':'Not saved: '+msg;
   if(r.ok){markDirty(false);await clipsForBuilder();bSel=-1;bDraw();bEdit();loadShows()}return r.ok}
 $('#edSave').onclick=saveShow;
-$('#edPlay').onclick=async()=>{if(await saveShow())send({cmd:'show',name:$('#edName').value.trim()})};
+$('#edPlay').onclick=async()=>{if(await saveShow())send({cmd:'show',name:$('#edName').value.trim(),from:bFrom})};
 $('#edDelete').onclick=async()=>{const n=$('#edName').value.trim();if(!n||!confirm('Delete the show '+n+'?'))return;
   const r=await fetch('/show?name='+encodeURIComponent(n),{method:'DELETE'});$('#edMsg').textContent=r.ok?'Deleted':await r.text();
   if(r.ok)bLoad({},'');loadShows()};
@@ -461,9 +465,12 @@ $('#jsonBox').addEventListener('toggle',()=>{if($('#jsonBox').open)$('#edText').
 $('#bTitle').oninput=()=>markDirty();$('#bRest').onchange=()=>markDirty();
 $('#bZoomIn').onclick=()=>{pps=Math.min(200,pps*1.5);bDraw()};$('#bZoomOut').onclick=()=>{pps=Math.max(15,pps/1.5);bDraw()};
 // The playhead follows a show of this name playing on Freddy (state updates every ~0.1 s, smoothed in between).
-let phT=null,phAt=0;
-function bShowState(sh){if(sh&&sh.name===$('#edName').value.trim()){phT=sh.t;phAt=performance.now()}else phT=null}
-(function phLoop(){const ph=$('#ph');if(ph){if(phT==null)ph.classList.add('hide');else{const t=phT+Math.min(0.6,(performance.now()-phAt)/1000);
+let phT=null,phAt=0,phPrep=false;
+function bShowState(sh){const mine=sh&&sh.name===$('#edName').value.trim();
+  if(mine&&sh.prep&&!phPrep)$('#edMsg').textContent='Getting Freddy into position...';
+  if(mine&&!sh.prep&&phPrep)$('#edMsg').textContent='Playing';
+  phPrep=!!(mine&&sh.prep);if(mine){phT=sh.t;phAt=performance.now()}else phT=null}
+(function phLoop(){const ph=$('#ph');if(ph){if(phT==null)ph.classList.add('hide');else{const t=phT+(phPrep?0:Math.min(0.6,(performance.now()-phAt)/1000));
   ph.classList.remove('hide');ph.style.left=(LAB+t*pps)+'px'}}requestAnimationFrame(phLoop)})();
 loadShows();bLoad({},'');
 

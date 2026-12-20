@@ -8,7 +8,8 @@
 //   {"cmd":"elbow","side":"L|R","pos":min..max,"ms":200..5000}   (right -700..350, left -690..550)
 //   {"cmd":"eyes","to":-100..100}  {"cmd":"eyes","sweep":true|false}
 //   {"cmd":"leds","effect":"off|steady|breathe|flicker|stock_flicker","level":0..100}
-//   {"cmd":"show","name":"demo"}                         play a show (STOP ends it; any manual move ends it)
+//   {"cmd":"show","name":"demo","from":0}                play a show: homes first (or gets into the position at
+//                                                        "from" seconds), then plays. STOP or any manual move ends it
 //   {"cmd":"sound","clip":"laugh"}  {"cmd":"sound","stop":true}  {"cmd":"volume","level":0..100}
 //   {"cmd":"stream","rate":16000,"buffer_ms":300} then binary frames of 16-bit mono PCM, then {"cmd":"stream_end"}
 //   {"cmd":"clear_faults"}

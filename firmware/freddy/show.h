@@ -15,7 +15,10 @@
 void showsBegin();                                // mount LittleFS; adds the demo show if there are none
 void showStep(uint32_t now);
 
-bool showPlay(const char *name, String &err);
+// Homes everything first (or, with from > 0, puts each part where the steps before that point leave
+// it), waits until the parts are there, then starts the clock at `from` seconds.
+bool showPlay(const char *name, String &err, float from = 0);
+bool showPreparing();                             // still getting into the starting position
 void showStop(const char *why);                   // ends the show where it is (STOP brakes everything too)
 bool showRunning();
 const char *showName();                           // "" when none

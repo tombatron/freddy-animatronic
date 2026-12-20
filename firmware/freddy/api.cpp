@@ -57,7 +57,7 @@ static String run(JsonObjectConst d, bool &unlocked, bool fromShow) {
   if (!strcmp(cmd, "show")) {
     const char *n = d["name"] | "";
     String e;
-    if (!showPlay(n, e)) return err(e.c_str());
+    if (!showPlay(n, e, d["from"] | 0.0f)) return err(e.c_str());
     return ok();
   }
   if (!strcmp(cmd, "home")) { homeAll(); return ok(); }
@@ -197,6 +197,7 @@ String apiState() {
     sh["name"] = showName();
     sh["t"] = q(showElapsed(), 0.5f);
     sh["len"] = q(showLength(), 0.5f);
+    sh["prep"] = showPreparing();
   } else d["show"] = nullptr;
   d["vmot"] = q(vmot(), 0.1f);
   bool sta = WiFi.status() == WL_CONNECTED;
