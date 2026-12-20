@@ -66,6 +66,19 @@ textarea{width:100%;min-height:380px;padding:10px;border-radius:10px;border:1px 
 .showrow div{flex:1;min-width:0}.showrow .btn{min-height:40px;padding:0 12px}
 textarea.say{min-height:72px;font-size:16px;line-height:1.4;font-family:inherit}
 .inp{flex:2;min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.tl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin:8px 0;-webkit-overflow-scrolling:touch}
+.tl-in{position:relative}
+.lane{display:flex;height:46px;border-bottom:1px solid var(--line)}
+.lane.ruler{height:22px}
+.lab{position:sticky;left:0;z-index:2;flex:0 0 110px;width:110px;background:var(--card);font-size:12px;padding:4px 8px;display:flex;align-items:center;border-right:1px solid var(--line)}
+.lt{position:relative;flex:none;touch-action:pan-x;height:100%}
+.tick{position:absolute;top:3px;font-size:10px;color:var(--mute);border-left:1px solid var(--line);padding-left:3px;height:16px}
+.blk{position:absolute;top:5px;height:34px;border-radius:8px;padding:0 8px;font-size:12px;line-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  color:#111;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box}
+.blk.sel{outline:3px solid var(--ink)}
+.blk.shR,.blk.shL{background:#f4a259}.blk.elR,.blk.elL{background:#e9c46a}.blk.eyes{background:#8ecae6}.blk.leds{background:#cdb4db}.blk.snd{background:#95d5b2}.blk.all{background:#bbb}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:#e63946;z-index:3;pointer-events:none}
+.stepEd{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
 pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
 @media (max-width:640px){.arms{grid-template-columns:1fr}nav{margin-left:0;width:100%}}
 </style>
@@ -160,13 +173,20 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
 <section id="tab-shows" class="grid hide">
   <div class="card" style="grid-column:1/-1"><h2>Shows</h2><div id="showList"></div>
     <div class="row"><button class="btn" id="newShow">New show</button></div></div>
-  <div class="card" style="grid-column:1/-1">
-    <h2>Edit</h2>
-    <label class="set" style="grid-template-columns:100px 1fr"><span>File name</span><input id="edName" placeholder="my-show" autocapitalize="off" autocorrect="off"></label>
-    <textarea id="edText" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
-    <div class="row"><button class="btn primary" id="edSave">Save</button><button class="btn" id="edPlay">Save and play</button><button class="btn" id="edDelete">Delete</button></div>
+  <div class="card" style="grid-column:1/-1" id="builder">
+    <h2>Show builder <span id="bDirty" class="sub"></span></h2>
+    <div class="row"><input id="bTitle" class="inp" placeholder="Show title"><input id="edName" class="inp" placeholder="file-name" autocapitalize="off" autocorrect="off" style="flex:1"></div>
+    <div class="row"><button class="btn primary" id="edPlay">Save and play</button><button class="btn" id="edSave">Save</button>
+      <button class="btn" id="bZoomOut" aria-label="Zoom out">&minus;</button><button class="btn" id="bZoomIn" aria-label="Zoom in">+</button></div>
+    <div class="sub">Tap a lane to add a step there. Drag a step to move it; tap it to change it.</div>
+    <div class="tl" id="tl"><div class="tl-in" id="tlIn"></div></div>
+    <div class="stepEd hide" id="stepEd"></div>
     <div class="sub" id="edMsg">&nbsp;</div>
-    <details><summary class="sub">Step reference</summary><pre>Each step runs at "t" seconds from the start. Optional: "length" (seconds), "rest": false (don't home at the end).
+    <label class="sub" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="bRest" checked> Home everything when the show ends</label>
+    <details id="jsonBox"><summary class="sub">Edit as JSON</summary>
+      <textarea id="edText" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+      <div class="row"><button class="btn" id="bApply">Use this JSON</button><button class="btn" id="edDelete">Delete show</button></div>
+      <pre>Each step runs at "t" seconds from the start. Optional: "length" (seconds), "rest": false (don't home at the end).
 {"t": 0,   "do": "shoulder", "side": "R|L|both", "to": "up|down|0..1"}
 {"t": 1,   "do": "elbow", "side": "R|L", "pos": within the Elbows limits (default R -700..290, L -690..-120), "ms": 200..5000}
 {"t": 2,   "do": "eyes", "to": -100..100}       {"t": 2, "do": "eyes", "sweep": true|false}
@@ -174,8 +194,8 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
 {"t": 9,   "do": "home"}
 {"t": 4,   "do": "sound", "clip": "laugh"}     (a clip from the Sounds tab)   {"t": 9, "do": "sound", "stop": true}
 {"t": 5,   "do": "say", "text": "Come closer", "voice": "creepy|demon|robot|plain", "speaker": "ryan|joe|norman|alan|northern|espeak", "speed": 0.8}
-           (spoken when you save; speaker defaults to ryan, speed to 1 = normal)
-Raising takes about 3.7 s (right) and 4.4 s (left); lowering about 2.5 to 3 s.</pre></details>
+           (spoken when you save; speaker defaults to ryan, speed to 1 = normal)</pre>
+    </details>
   </div>
 </section>
 
@@ -274,6 +294,7 @@ function render(m){st=m;$('#ver').textContent='v'+m.ver;
   const au=m.audio||{};$('#audioText').textContent=au.now?'Playing: '+au.now:'\u00a0';
   if(dragging!==$('#vol')){$('#vol').value=au.vol;$('#volVal').textContent=au.vol+'%'}
   const sh=m.show;$('#play').disabled=!!sh;$('#showBar').style.width=sh?Math.min(100,100*sh.t/Math.max(sh.len,0.5))+'%':'0';
+  if(typeof bShowState==='function')bShowState(sh);
   $('#showText').textContent=sh?`Playing ${sh.name}: ${sh.t.toFixed(1)} of ${sh.len.toFixed(1)} s`:'\u00a0';
   for(const side of ['R','L']){const a=$(`.arm[data-side=${side}]`),s=m.shoulders[side],e=m.elbows[side];
     a.querySelector('.bar i').style.width=(s.pos*100)+'%';
@@ -299,18 +320,8 @@ function addLog(lines){const ul=$('#log');for(const l of lines){if(l.seq<=lastSe
   const li=document.createElement('li');if(l.fault)li.className='f';li.textContent=(l.ms/1000).toFixed(1)+'s  '+l.text;ul.prepend(li)}
   while(ul.children.length>80)ul.lastChild.remove()}
 
-// shows
+// shows: the list, and the builder (a timeline with a lane per part; the file is the same JSON)
 let shows=[];
-const TEMPLATE=`{
-  "name": "My show",
-  "steps": [
-    {"t": 0.0, "do": "leds", "effect": "steady", "level": 80},
-    {"t": 0.5, "do": "shoulder", "side": "R", "to": "up"},
-    {"t": 1.5, "do": "elbow", "side": "R", "pos": 200, "ms": 1000},
-    {"t": 6.0, "do": "elbow", "side": "R", "pos": -700, "ms": 1200},
-    {"t": 6.5, "do": "shoulder", "side": "R", "to": "down"}
-  ]
-}`;
 function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function loadShows(){try{shows=await (await fetch('/shows')).json()}catch(e){toast('Couldn\'t load shows');return}
   const sel=$('#showSel'),cur=sel.value;
@@ -320,23 +331,140 @@ async function loadShows(){try{shows=await (await fetch('/shows')).json()}catch(
     <button class="btn primary" data-play="${esc(s.name)}">Play</button><button class="btn" data-edit="${esc(s.name)}">Edit</button></div>`).join('')||'<div class="sub">No shows yet.</div>';
   $$('[data-play]').forEach(b=>b.onclick=()=>send({cmd:'show',name:b.dataset.play}));
   $$('[data-edit]').forEach(b=>b.onclick=()=>editShow(b.dataset.edit))}
+$('#play').onclick=()=>{const n=$('#showSel').value;if(n)send({cmd:'show',name:n})};
+
+const LANES=[['shR',"Right arm"],['elR','Right elbow'],['shL','Left arm'],['elL','Left elbow'],['eyes','Eyes'],['leds','Eye lights'],['snd','Sound & voice'],['all','Everything']];
+const LAB=110;   // label column, px
+let B={title:'',extra:{},steps:[]},bSel=-1,pps=70,dirty=false,clipSecs={};
+const laneOf=s=>s.do==='shoulder'?(s.side==='L'?'shL':'shR'):s.do==='elbow'?(s.side==='L'?'elL':'elR'):s.do==='eyes'?'eyes':s.do==='leds'?'leds':(s.do==='sound'||s.do==='say')?'snd':'all';
+function lim(side){const e=st&&st.elbows&&st.elbows[side];return e?[e.min,e.max]:side==='L'?[-690,-120]:[-700,290]}
+function dur(s){switch(s.do){
+  case 'shoulder':return s.to==='down'||s.to===0||s.to==='home'?3:(s.side==='L'?4.4:3.7);
+  case 'elbow':return (s.ms||1000)/1000;
+  case 'eyes':return s.sweep!==undefined?0.6:1;
+  case 'leds':return 0.6;
+  case 'sound':return s.stop?0.5:(clipSecs[s.clip]||1);
+  case 'say':return clipSecs[s.clip]||Math.max(0.8,(s.text||'').length*0.075/(s.speed||1));
+  case 'home':return 2.5;default:return 0.5}}
+function label(s){switch(s.do){
+  case 'shoulder':return s.to==='up'||s.to===1?'Up':s.to==='down'||s.to===0?'Down':'To '+s.to;
+  case 'elbow':{const [a,b]=lim(s.side),f=(s.pos-a)/(b-a);return f>0.9?'In':f<0.1?'Out':Math.round(f*100)+'%'}
+  case 'eyes':return s.sweep===true?'Sweep':s.sweep===false?'Stop':s.to<-10?'L'+(-s.to):s.to>10?'R'+s.to:'Mid';
+  case 'leds':return {off:'Off',steady:'On',breathe:'Breathe',flicker:'Flicker',stock_flicker:'Strobe'}[s.effect]||s.effect;
+  case 'sound':return s.stop?'Stop sound':'\u266a '+(s.clip||'?');
+  case 'say':return '\u201c'+(s.text||'...')+'\u201d';
+  case 'home':return 'Home';default:return s.do}}
+function bEnd(){return B.steps.reduce((m,s)=>Math.max(m,(+s.t||0)+dur(s)),0)}
+function markDirty(d=true){dirty=d;$('#bDirty').textContent=d?'(not saved)':''}
+function bJson(){const o={name:$('#bTitle').value.trim()||$('#edName').value.trim()||'My show',...B.extra};
+  if(!$('#bRest').checked)o.rest=false;else delete o.rest;
+  o.steps=[...B.steps].sort((a,b)=>a.t-b.t).map(s=>({...s,t:Math.round(s.t*10)/10}));return o}
+function bLoad(obj,name){const {name:title,steps,rest,...extra}=obj||{};B={title:title||'',extra,steps:Array.isArray(steps)?steps.map(s=>({...s,t:+s.t||0})):[]};
+  $('#bTitle').value=B.title;$('#edName').value=name||'';$('#bRest').checked=rest!==false;bSel=-1;markDirty(false);bDraw();bEdit()}
+function bDraw(){const end=Math.max(bEnd()+4,20),W=Math.ceil(end*pps),tick=pps>=40?1:pps>=20?2:5;
+  let h=`<div class="lane ruler"><div class="lab"></div><div class="lt" style="width:${W}px">`;
+  for(let t=0;t<=end;t+=tick)h+=`<span class="tick" style="left:${t*pps}px">${t}s</span>`;
+  h+='</div></div>';
+  for(const [id,name] of LANES){h+=`<div class="lane"><div class="lab">${name}</div><div class="lt" data-lane="${id}" style="width:${W}px">`;
+    B.steps.forEach((s,i)=>{if(laneOf(s)!==id)return;const w=Math.max(28,dur(s)*pps);
+      h+=`<div class="blk ${id}${i===bSel?' sel':''}" data-i="${i}" style="left:${s.t*pps}px;width:${w}px">${esc(label(s))}</div>`});
+    h+='</div></div>'}
+  h+=`<div class="ph hide" id="ph"></div>`;
+  $('#tlIn').innerHTML=h;$('#tlIn').style.width=(W+LAB)+'px';
+  if($('#jsonBox').open)$('#edText').value=JSON.stringify(bJson(),null,2)}
+// Touch: drag a step to move it (0.1 s steps), tap it to edit; tap an empty spot on a lane to add one there.
+let drag=null;
+$('#tl').addEventListener('pointerdown',e=>{const blk=e.target.closest('.blk'),tr=e.target.closest('.lt[data-lane]');if(!tr)return;
+  drag={blk,tr,x:e.clientX,y:e.clientY,moved:false,t0:blk?B.steps[+blk.dataset.i].t:0,at:Date.now()};
+  if(blk)try{blk.setPointerCapture(e.pointerId)}catch(x){}});
+$('#tl').addEventListener('pointermove',e=>{if(!drag||!drag.blk)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>6)drag.moved=true;if(!drag.moved)return;
+  const s=B.steps[+drag.blk.dataset.i];s.t=Math.max(0,Math.round((drag.t0+dx/pps)*10)/10);drag.blk.style.left=s.t*pps+'px'});
+$('#tl').addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d)return;
+  if(d.blk){const i=+d.blk.dataset.i;if(d.moved){markDirty();bSel=i;bDraw();bEdit()}else{bSel=i;bDraw();bEdit()}return}
+  if(Math.abs(e.clientX-d.x)>6||Math.abs(e.clientY-d.y)>6||Date.now()-d.at>700)return;   // that was a scroll
+  const r=d.tr.getBoundingClientRect(),t=Math.max(0,Math.round((e.clientX-r.left)/pps*10)/10);bAdd(d.tr.dataset.lane,t)});
+$('#tl').addEventListener('pointercancel',()=>{if(drag&&drag.blk&&drag.moved){markDirty();bDraw()}drag=null});
+function bAdd(lane,t){const R=lim('R'),L=lim('L'),s=
+  lane==='shR'?{do:'shoulder',side:'R',to:'up'}:lane==='shL'?{do:'shoulder',side:'L',to:'up'}:
+  lane==='elR'?{do:'elbow',side:'R',pos:R[1],ms:1000}:lane==='elL'?{do:'elbow',side:'L',pos:L[1],ms:1000}:
+  lane==='eyes'?{do:'eyes',to:0}:lane==='leds'?{do:'leds',effect:'steady',level:80}:
+  lane==='snd'?{do:'say',text:'',voice:'creepy'}:{do:'home'};
+  B.steps.push({t,...s});bSel=B.steps.length-1;markDirty();bDraw();bEdit();
+  if(s.do==='say')setTimeout(()=>{const x=$('#seText');x&&x.focus()},50)}
+function opt(v,cur,label){return `<option value="${esc(v)}"${String(v)===String(cur)?' selected':''}>${esc(label)}</option>`}
+// The editor for the selected step. Fields are data-k="key" (data-num for numbers); changing one redraws the timeline.
+function bEdit(){const box=$('#stepEd'),s=B.steps[bSel];if(!s){box.classList.add('hide');return}box.classList.remove('hide');
+  let f='';
+  if(s.do==='shoulder')f=`<div class="row">${['up','down'].map(v=>`<button class="btn${s.to===v?' sel':''}" data-set="to" data-v="${v}">${v==='up'?'Raise':'Lower'}</button>`).join('')}</div>`;
+  else if(s.do==='elbow'){const [a,b]=lim(s.side);
+    f=`<div class="sub">Position ${s.pos} (out ${a}, in ${b})</div><input type="range" data-k="pos" data-num min="${a}" max="${b}" step="5" value="${s.pos}">
+      <div class="row"><label class="sub">Speed</label><select class="btn" data-k="ms" data-num style="flex:1">${[[400,'Fast'],[1000,'Normal'],[2000,'Slow'],[3500,'Very slow']].map(([v,l])=>opt(v,s.ms||1000,l)).join('')}</select></div>`}
+  else if(s.do==='eyes'){const mode=s.sweep===true?'sweep':s.sweep===false?'stop':'look';
+    f=`<div class="row"><select class="btn" id="seEyeMode" style="flex:1">${opt('look',mode,'Look')}${opt('sweep',mode,'Start sweeping')}${opt('stop',mode,'Stop sweeping')}</select></div>`+
+      (mode==='look'?`<div class="sub">Left \u2190 ${s.to||0} \u2192 right</div><input type="range" data-k="to" data-num min="-100" max="100" step="5" value="${s.to||0}">`:'')}
+  else if(s.do==='leds')f=`<div class="row"><select class="btn" data-k="effect" style="flex:1">${[['off','Off'],['steady','On'],['breathe','Breathe'],['flicker','Flicker'],['stock_flicker','Strobe']].map(([v,l])=>opt(v,s.effect,l)).join('')}</select></div>
+      <div class="sub">Brightness ${s.level??80}%</div><input type="range" data-k="level" data-num min="0" max="100" step="5" value="${s.level??80}">`;
+  else if(s.do==='say'||s.do==='sound'){const kind=s.do==='say'?'say':s.stop?'stop':'clip';
+    f=`<div class="row"><select class="btn" id="seKind" style="flex:1">${opt('say',kind,'Say something')}${opt('clip',kind,'Play a sound')}${opt('stop',kind,'Stop the sound')}</select></div>`;
+    if(kind==='say')f+=`<textarea class="say" id="seText" data-k="text" placeholder="What Freddy says">${esc(s.text||'')}</textarea>
+      <div class="row"><select class="btn" data-k="voice" style="flex:1">${['creepy','demon','robot','plain'].map(v=>opt(v,s.voice||'creepy',v[0].toUpperCase()+v.slice(1))).join('')}</select>
+      <select class="btn" data-k="speaker" style="flex:1">${Object.keys(NAMES).map(v=>opt(v,s.speaker||'ryan',NAMES[v])).join('')}</select></div>
+      <div class="sub">Speed ${Math.round((s.speed||1)*100)}%</div><input type="range" data-k="speed" data-num min="0.5" max="1.3" step="0.05" value="${s.speed||1}">`;
+    else if(kind==='clip'){const names=Object.keys(clipSecs).filter(n=>n[0]!=='_');
+      f+=`<div class="row"><select class="btn" data-k="clip" style="flex:1">${names.map(n=>opt(n,s.clip,n+' ('+clipSecs[n].toFixed(1)+' s)')).join('')||'<option value="">(add sounds on the Sounds tab)</option>'}</select></div>`;
+      if(!s.clip&&names.length)s.clip=names[0]}}
+  else f=`<div class="sub">Elbows out, arms down, eyes to the center.</div>`;
+  box.innerHTML=`<div class="row" style="align-items:center"><b style="flex:1">${esc(LANES.find(l=>l[0]===laneOf(s))[1])}</b>
+      <label class="sub">at</label><input type="number" class="inp" id="seT" min="0" step="0.1" value="${s.t}" style="flex:0 0 90px"><span class="sub">s</span></div>
+    ${f}<div class="row"><button class="btn" id="seTry">Try it now</button><button class="btn" id="seDup">Copy</button><button class="btn" id="seDel">Delete</button><button class="btn" id="seDone">Done</button></div>`;
+  $('#seT').onchange=()=>{s.t=Math.max(0,Math.round((+$('#seT').value||0)*10)/10);markDirty();bDraw()};
+  $$('#stepEd [data-k]').forEach(el=>el.oninput=()=>{const k=el.dataset.k;let v=el.value;if(el.dataset.num!==undefined)v=+v;
+    if(k==='speed'&&v===1)delete s.speed;else s[k]=v;if(k==='text'||k==='voice'||k==='speaker'||k==='speed')delete s.clip;
+    markDirty();bDraw();   // range labels are updated in place: re-rendering the editor would end a slider drag
+    const p=el.previousElementSibling;if(el.type==='range'&&p&&p.classList.contains('sub')){const fmt={
+      pos:x=>{const [a,b]=lim(s.side);return `Position ${x} (out ${a}, in ${b})`},to:x=>`Left \u2190 ${x} \u2192 right`,
+      level:x=>`Brightness ${x}%`,speed:x=>`Speed ${Math.round(x*100)}%`}[k];if(fmt)p.textContent=fmt(v)}});
+  $$('#stepEd [data-set]').forEach(b=>b.onclick=()=>{s[b.dataset.set]=b.dataset.v;markDirty();bDraw();bEdit()});
+  const em=$('#seEyeMode');if(em)em.onchange=()=>{delete s.to;delete s.sweep;if(em.value==='look')s.to=0;else s.sweep=em.value==='sweep';markDirty();bDraw();bEdit()};
+  const sk=$('#seKind');if(sk)sk.onchange=()=>{const t=s.t;Object.keys(s).forEach(k=>delete s[k]);s.t=t;
+    if(sk.value==='say'){s.do='say';s.text='';s.voice='creepy'}else{s.do='sound';if(sk.value==='stop')s.stop=true}markDirty();bDraw();bEdit()};
+  $('#seDel').onclick=()=>{B.steps.splice(bSel,1);bSel=-1;markDirty();bDraw();bEdit()};
+  $('#seDup').onclick=()=>{const c={...s,t:Math.round((s.t+dur(s)+0.5)*10)/10};B.steps.push(c);bSel=B.steps.length-1;markDirty();bDraw();bEdit()};
+  $('#seDone').onclick=()=>{bSel=-1;bDraw();bEdit()};
+  $('#seTry').onclick=async()=>{if(s.do==='say'){if(!s.text){toast('Type something first');return}const m=$('#edMsg');
+      try{const d=await speak(s.text,s.voice||'creepy',s.speaker||'ryan',x=>m.textContent=x,s.speed||1);await upClip('_say',wavBlob(d,16000,true));send({cmd:'sound',clip:'_say'});m.textContent='\u00a0'}
+      catch(e){m.textContent='Couldn\'t: '+(e.message||e)}return}
+    const {t,do:cmd,...args}=s;send({cmd,...args})}}
+async function clipsForBuilder(){try{const d=await (await fetch('/clips')).json();clipSecs={};d.clips.forEach(c=>clipSecs[c.name]=c.seconds)}catch(e){}}
 async function editShow(n){const r=await fetch('/show?name='+encodeURIComponent(n));if(!r.ok){toast('Couldn\'t open '+n);return}
-  $('#edName').value=n;$('#edText').value=await r.text();$('#edMsg').textContent='\u00a0'}
-async function saveShow(){const n=$('#edName').value.trim();let t=$('#edText').value,obj;
-  if(!/^[a-z0-9_-]{1,24}$/.test(n)){$('#edMsg').textContent='File name: 1 to 24 of a-z, 0-9, _ and -';return false}
-  try{obj=JSON.parse(t)}catch(e){$('#edMsg').textContent='Not valid JSON: '+e.message;return false}
-  try{if(await renderSays(obj,x=>$('#edMsg').textContent=x)){t=JSON.stringify(obj,null,2);$('#edText').value=t}}
-  catch(e){$('#edMsg').textContent='Not saved: '+(e.message||e);return false}
-  const r=await fetch('/show?name='+encodeURIComponent(n),{method:'POST',headers:{'Content-Type':'application/json'},body:t});
-  const msg=await r.text();$('#edMsg').textContent=r.ok?'Saved':'Not saved: '+msg;if(r.ok)loadShows();return r.ok}
+  await clipsForBuilder();let o;try{o=JSON.parse(await r.text())}catch(e){toast(n+' isn\'t valid JSON');return}
+  bLoad(o,n);$('#edMsg').textContent='\u00a0';$('#builder').scrollIntoView({behavior:'smooth'})}
+async function saveShow(){const n=$('#edName').value.trim(),m=$('#edMsg');
+  if(!/^[a-z0-9_-]{1,24}$/.test(n)){m.textContent='File name: 1 to 24 of a-z, 0-9, _ and -';$('#edName').focus();return false}
+  if(!B.steps.length){m.textContent='Add a step first: tap a lane';return false}
+  const obj=bJson(),blank=obj.steps.find(s=>s.do==='say'&&!(s.text||'').trim());if(blank){m.textContent=`The "say" at ${blank.t} s has no words`;return false}
+  try{await renderSays(obj,x=>m.textContent=x)}catch(e){m.textContent='Not saved: '+(e.message||e);return false}
+  B.steps=obj.steps;   // with the clips the say steps now point at
+  const r=await fetch('/show?name='+encodeURIComponent(n),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj,null,2)});
+  const msg=await r.text();m.textContent=r.ok?'Saved':'Not saved: '+msg;
+  if(r.ok){markDirty(false);await clipsForBuilder();bSel=-1;bDraw();bEdit();loadShows()}return r.ok}
 $('#edSave').onclick=saveShow;
 $('#edPlay').onclick=async()=>{if(await saveShow())send({cmd:'show',name:$('#edName').value.trim()})};
-$('#edDelete').onclick=async()=>{const n=$('#edName').value.trim();if(!n||!confirm('Delete '+n+'?'))return;
+$('#edDelete').onclick=async()=>{const n=$('#edName').value.trim();if(!n||!confirm('Delete the show '+n+'?'))return;
   const r=await fetch('/show?name='+encodeURIComponent(n),{method:'DELETE'});$('#edMsg').textContent=r.ok?'Deleted':await r.text();
-  if(r.ok){$('#edName').value='';$('#edText').value=''}loadShows()};
-$('#newShow').onclick=()=>{$('#edName').value='';$('#edText').value=TEMPLATE;$('#edMsg').textContent='Pick a file name, then Save';$('#edName').focus()};
-$('#play').onclick=()=>{const n=$('#showSel').value;if(n)send({cmd:'show',name:n})};
-loadShows();
+  if(r.ok)bLoad({},'');loadShows()};
+$('#newShow').onclick=async()=>{if(dirty&&!confirm('Drop the unsaved changes?'))return;await clipsForBuilder();bLoad({},'');
+  $('#edMsg').textContent='Name it, then tap the lanes to add steps';$('#bTitle').focus()};
+$('#bApply').onclick=()=>{try{bLoad(JSON.parse($('#edText').value),$('#edName').value);markDirty()}catch(e){$('#edMsg').textContent='Not valid JSON: '+e.message}};
+$('#jsonBox').addEventListener('toggle',()=>{if($('#jsonBox').open)$('#edText').value=JSON.stringify(bJson(),null,2)});
+$('#bTitle').oninput=()=>markDirty();$('#bRest').onchange=()=>markDirty();
+$('#bZoomIn').onclick=()=>{pps=Math.min(200,pps*1.5);bDraw()};$('#bZoomOut').onclick=()=>{pps=Math.max(15,pps/1.5);bDraw()};
+// The playhead follows a show of this name playing on Freddy (state updates every ~0.1 s, smoothed in between).
+let phT=null,phAt=0;
+function bShowState(sh){if(sh&&sh.name===$('#edName').value.trim()){phT=sh.t;phAt=performance.now()}else phT=null}
+(function phLoop(){const ph=$('#ph');if(ph){if(phT==null)ph.classList.add('hide');else{const t=phT+Math.min(0.6,(performance.now()-phAt)/1000);
+  ph.classList.remove('hide');ph.style.left=(LAB+t*pps)+'px'}}requestAnimationFrame(phLoop)})();
+loadShows();bLoad({},'');
 
 // sounds
 $('#vol').oninput=()=>{dragging=$('#vol');$('#volVal').textContent=$('#vol').value+'%'};

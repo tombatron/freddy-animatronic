@@ -193,6 +193,7 @@ One page with tabs, in plain JavaScript over the same `/api` WebSocket the PC us
 
 1. **Control** (the default, built for a phone and a kid): a big mode switch; STOP; arm up/down for each side; elbow sliders; five eye buttons; LED effects; a sound board of clip buttons; a "say something" box; and a list of shows with Play buttons.
 2. **Show builder:** a timeline with one lane per part (left arm, right arm, eyes, LEDs, sound). Tap to add a step, drag to move it, then Play to preview on Freddy and Save. "Record" mode is a later extra: drive Freddy live and keep what you did.
+   **Built (1.9.0)** on the Shows tab: lanes for each arm's up/down, each elbow, eyes, eye lights, sound & voice, and "everything" (home). Blocks are as wide as the move takes (raise 3.7/4.4 s, elbow by its speed, clips by their length, spoken lines estimated until saved). Tap a lane to add a step at that time, drag to move (0.1 s steps), tap to edit: an editor below the timeline with the step's settings (elbow position slider within the limits and a speed, eye look/sweep, light effect and brightness, say/sound/stop with voice, speaker and speed), its time, Try it now (sends just that step to Freddy), Copy, Delete. Zoom with - and +. Save and play; a playhead follows the show on Freddy. "Edit as JSON" shows the same file, and pasted JSON can be applied back. The file format didn't change.
 3. **Sounds:** upload WAV clips (converted to 16 kHz mono in the browser on upload), play, rename, delete; the type-to-speak and voice changer panels; a storage meter.
 4. **Settings (PIN):** triggers, cooldown, volume, the shoulder lift time and duty plus a "find home" test, eye calibration, elbow ranges, WiFi, firmware update.
 5. **Status:** live readings (VMOT, currents, inputs, the angle sensor, faults) and a log.
@@ -242,7 +243,7 @@ Each ends with something that works on Freddy.
 | 2c | **Triggers and modes:** PIR, the jack, armed/manual/asleep | The PIR fires the stock show |
 | 3 | **Sound:** clips, the stream endpoint, sound steps in shows | A show plays a clip at the right moment; a PC script can stream audio. Built in firmware 1.6.0 |
 | 4 | **Voice:** type-to-speak with presets, save as clip; the voice changer, shown only over HTTPS | Your son types a line and Freddy says it creepily; through the HTTPS name, he talks and Freddy speaks. Built in firmware 1.7.0 (the voice changer waits for HTTPS) |
-| 5 | **Show builder** | A new show made entirely on a phone plays from the PIR |
+| 5 | **Show builder** | A new show made entirely on a phone plays from the PIR. Built in firmware 1.9.0 (plays from the Play button; the PIR is milestone 2c) |
 | 6 | **PC side** (whenever): AI reactions, Piper voices, camera | — |
 
 v1 is milestones 1 and 2.
