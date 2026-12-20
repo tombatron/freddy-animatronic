@@ -117,7 +117,7 @@ td:first-child{color:var(--mute)}
 
 <section id="tab-status" class="grid hide">
   <div class="card"><h2>Readings</h2><table id="readings"></table></div>
-  <div class="card"><h2>Log</h2><ul id="log"></ul></div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0">Log</h2><button class="btn" id="copyLog" style="padding:6px 12px;font-size:13px">Copy</button></div><ul id="log"></ul></div>
 </section>
 
 <section id="tab-settings" class="hide">
@@ -227,6 +227,12 @@ function renderSettings(defs){let h='',g='';for(const d of defs){if(d.group!==g)
   h+=`<label class="set"><span>${d.label}</span><input type="number" data-key="${d.key}" value="${+d.value.toFixed(3)}" min="${d.min}" max="${d.max}" step="${d.step}"></label>`}
   $('#setList').innerHTML=h;
   $$('#setList input').forEach(i=>i.onchange=()=>send({cmd:'set',key:i.dataset.key,value:+i.value}))}
+// Copy the log (newest first, as shown). navigator.clipboard needs HTTPS, so fall back to execCommand.
+$('#copyLog').onclick=()=>{const t=$$('#log li').map(l=>l.textContent).join('\n');if(!t){toast('Log is empty');return}
+  const done=()=>toast('Log copied'),old=()=>{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');
+    a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.select();a.setSelectionRange(0,t.length);
+    let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();ok?done():toast('Copy failed')};
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(done,old);else old()};
 $('#upload').onclick=()=>{const f=$('#fw').files[0];if(!f){toast('Pick a .bin first');return}
   const x=new XMLHttpRequest();x.open('POST','/update');x.setRequestHeader('X-PIN',pin);
   x.upload.onprogress=e=>{if(e.lengthComputable){$('#fwBar').style.width=(100*e.loaded/e.total)+'%';$('#fwText').textContent=Math.round(100*e.loaded/e.total)+'%'}};

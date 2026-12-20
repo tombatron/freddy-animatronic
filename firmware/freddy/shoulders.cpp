@@ -181,14 +181,20 @@ static void contact(int side, float a, uint32_t now) {
       fault(shName(side), "calibration: blocked while raising at %.2f A", a);
       break;
     case CAL_DOWN: {                // at the bottom again: save the lower time, done
+      // The lower is the same as a real one: normal power to the home switch, then gently.
+      // Saved as the equivalent time at lower power, which is what the position estimate uses.
       uint32_t t = since(s.startAt, now);
+      if (s.homeEdgeAt) {
+        uint32_t t1 = since(s.startAt, s.homeEdgeAt), t2 = since(s.homeEdgeAt, now);
+        logf("%s: %.2f s to the home switch, then %.2f s gently to the bottom", shName(side), t1 / 1000.0f, t2 / 1000.0f);
+        t = t1 + (uint32_t)(t2 * S.approachPct / S.lowerPct);
+      }
       halt(s);
       if (t < 500) { s.homed = false; fault(shName(side), "calibration: lower stopped after %.2f s, too soon. Not saved", t / 1000.0f); break; }
       s.pos = 0; s.homed = true;
       S.lowerMs[side] = t;
       settingsSave();
-      if (swOn()) logf("%s: full raise %.2f s, full lower %.2f s", shName(side), S.liftMs[side] / 1000.0f, t / 1000.0f);
-      logf("%s shoulder: lower from up takes %.2f s at %.0f%%. Calibrated.", sideName(side), t / 1000.0f, S.lowerPct);
+      logf("%s: full raise %.2f s, full lower %.2f s (at %.0f%%). Calibrated.", shName(side), S.liftMs[side] / 1000.0f, t / 1000.0f, S.lowerPct);
       break;
     }
     case LOWER:                     // reached the bottom sooner than the estimate said
@@ -247,10 +253,10 @@ static void stepOne(int side, uint32_t now) {
   uint32_t running0 = since(s.startAt, now);
   if (swOn()) {
     // home switch closing while lowering: nearly there, finish gently to contact
-    if (s.dir < 0 && homeEdge && (s.phase == LOWER || s.phase == HOMING || s.phase == APPROACH) && !s.homeEdgeAt) {
+    if (s.dir < 0 && homeEdge && (s.phase == LOWER || s.phase == HOMING || s.phase == APPROACH || s.phase == CAL_DOWN) && !s.homeEdgeAt) {
       s.homeEdgeAt = now ? now : 1;
       if (s.phase == LOWER && s.target == 0) run(s, APPROACH, -1, S.approachPct, false);
-      else if (s.phase == HOMING) run(s, HOMING, -1, S.approachPct, false);
+      else if (s.phase == HOMING || s.phase == CAL_DOWN) run(s, s.phase, -1, S.approachPct, false);   // finish gently
     }
     // optional: rest a set time after the switch instead of at contact
     if (s.homeEdgeAt && S.homeAfterMs > 0 && (s.phase == APPROACH || s.phase == HOMING) &&
@@ -277,7 +283,7 @@ static void stepOne(int side, uint32_t now) {
   // Slow phases (they may start already against the stop, where the "running" current is the
   // stall current, so a baseline can't help): contact when the current stays near what a
   // stalled motor would draw at this duty. Lowering at low power draws far less.
-  bool slow = s.phase == APPROACH || s.phase == HOMING || s.phase == CAL_HOME;
+  bool slow = s.phase == APPROACH || s.phase == HOMING || s.phase == CAL_HOME || (s.phase == CAL_DOWN && s.homeEdgeAt);
   if (slow && inDuty >= ABS_AFTER_MS) {
     float stall = s.duty / 100.0f * vmot() / MOTOR_OHMS;
     s.absFor = a > S.contactAbsA * stall ? s.absFor + dt : 0;
