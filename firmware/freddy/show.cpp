@@ -180,6 +180,7 @@ static void finish(const char *how) {
 void showStop(const char *why) {
   if (!running) return;
   running = false;
+  ledsSet(ledsBefore, levelBefore);    // the eye lights go back to how they were before the show
   logf("show \"%s\" stopped (%s)", name_, why);
   name_[0] = 0;
 }
