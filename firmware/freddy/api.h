@@ -10,7 +10,7 @@
 //   {"cmd":"leds","effect":"off|steady|breathe|flicker|stock_flicker","level":0..100}
 //   {"cmd":"show","name":"demo"}                         play a show (STOP ends it; any manual move ends it)
 //   {"cmd":"sound","clip":"laugh"}  {"cmd":"sound","stop":true}  {"cmd":"volume","level":0..100}
-//   {"cmd":"stream","rate":16000} then binary frames of 16-bit mono PCM, then {"cmd":"stream_end"}
+//   {"cmd":"stream","rate":16000,"buffer_ms":300} then binary frames of 16-bit mono PCM, then {"cmd":"stream_end"}
 //   {"cmd":"clear_faults"}
 //   {"cmd":"unlock","pin":"...."}                        unlocks the settings commands for this connection
 //   {"cmd":"settings"}  {"cmd":"set","key":"...","value":n}  {"cmd":"settings_reset"}

@@ -42,6 +42,7 @@ static uint32_t rebootTime = 0;
 static String lastState;
 static uint32_t lastLogSent = 0;
 static volatile bool newClient = false;
+static volatile uint32_t streamClient = 0;   // who last sent stream audio
 
 bool netUp() { return (staMode && WiFi.status() == WL_CONNECTED) || apMode; }
 
@@ -49,10 +50,14 @@ static String myIp() { return staMode ? WiFi.localIP().toString() : WiFi.softAPI
 
 static void onWs(AsyncWebSocket *, AsyncWebSocketClient *c, AwsEventType type, void *arg, uint8_t *data, size_t len) {
   if (type == WS_EVT_CONNECT) { newClient = true; return; }
-  if (type == WS_EVT_DISCONNECT) { forget(c->id()); return; }
+  if (type == WS_EVT_DISCONNECT) {
+    forget(c->id());
+    if (c->id() == streamClient) { streamClient = 0; audioStreamEnd(); }   // the sender went away
+    return;
+  }
   if (type != WS_EVT_DATA) return;
   AwsFrameInfo *info = (AwsFrameInfo *)arg;
-  if (info->opcode == WS_BINARY) { audioStreamData(data, len); return; }   // stream audio (any piece of any frame)
+  if (info->opcode == WS_BINARY) { streamClient = c->id(); audioStreamData(data, len); return; }   // stream audio (any piece of any frame)
   if (!info->final || info->index != 0 || info->len != len || info->opcode != WS_TEXT) return;   // whole text frames only (for now)
   Msg m; m.client = c->id();
   size_t n = min(len, sizeof m.text - 1);

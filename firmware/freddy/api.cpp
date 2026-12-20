@@ -122,7 +122,7 @@ static String run(JsonObjectConst d, bool &unlocked, bool fromShow) {
   }
   if (!strcmp(cmd, "stream")) {
     String e;
-    if (!audioStreamStart(d["rate"] | 16000, e)) return err(e.c_str());
+    if (!audioStreamStart(d["rate"] | 16000, d["buffer_ms"] | 300, e)) return err(e.c_str());
     return ok("streaming");
   }
   if (!strcmp(cmd, "stream_end")) { audioStreamEnd(); return ok(); }

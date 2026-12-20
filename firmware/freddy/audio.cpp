@@ -8,8 +8,7 @@
 #include "events.h"
 #include "freddy_pcb_pins.h"
 
-const size_t STREAM_BUF = 64 * 1024;      // in PSRAM; the jitter buffer fills to 300 ms of it
-const uint32_t STREAM_PRIME_MS = 300;
+const size_t STREAM_BUF = 256 * 1024;     // in PSRAM; the jitter buffer fills to buffer_ms of it
 const uint32_t STREAM_IDLE_MS = 1000;
 const int CHUNK = 256;                    // samples per I2S write (16 ms at 16 kHz)
 
@@ -29,7 +28,8 @@ static int clipCh = 1;
 
 static volatile bool streamEnded = false;
 static volatile uint32_t lastDataAt = 0;
-static uint32_t streamRate = 16000;
+static uint32_t streamRate = 16000, primeMs = 300;
+static size_t bufCap = 0;
 static bool primed = false;
 static volatile uint32_t dropped = 0;
 static int flush = 0;                     // silent chunks still to write after a stop
@@ -141,13 +141,13 @@ static void audioTask(void *) {
     } else if (src == STREAM) {
       setRate(streamRate);
       size_t have = xStreamBufferBytesAvailable(sbuf);
-      if (!primed && (have >= streamRate * 2 * STREAM_PRIME_MS / 1000 || streamEnded)) primed = true;
+      if (!primed && (have >= streamRate * 2 * primeMs / 1000 || streamEnded)) primed = true;
       if (primed) n = xStreamBufferReceive(sbuf, mono, sizeof mono, 0) / 2;
       if (n == 0) {
         if ((streamEnded && primed) || millis() - lastDataAt > STREAM_IDLE_MS) {
           if (dropped) { logf("stream: %u bytes dropped (sent faster than real time)", (unsigned)dropped); dropped = 0; }
           stopLocked();
-        } else silence = true;            // waiting for data: keep the clock going with silence
+        } else { silence = true; primed = false; }   // ran dry: refill the buffer before playing on
       }
     }
     bool idle = src == NONE;
@@ -173,7 +173,8 @@ static void audioTask(void *) {
 void audioBegin() {
   mtx = xSemaphoreCreateMutex();
   sbuf = xStreamBufferCreateWithCaps(STREAM_BUF, 1, MALLOC_CAP_SPIRAM);
-  if (!sbuf) sbuf = xStreamBufferCreate(16 * 1024, 1);
+  bufCap = STREAM_BUF;
+  if (!sbuf) { bufCap = 16 * 1024; sbuf = xStreamBufferCreate(bufCap, 1); }
   if (!LittleFS.exists("/clips")) LittleFS.mkdir("/clips");
   i2s.setPins(PIN_I2S_BCLK, PIN_I2S_WS, PIN_I2S_DOUT);
   if (!i2s.begin(I2S_MODE_STD, 16000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO)) { logf("audio: I2S failed to start"); return; }
@@ -222,8 +223,11 @@ bool clipDelete(const char *name) {
 
 static uint8_t carry; static bool hasCarry = false;
 
-bool audioStreamStart(uint32_t rate, String &err) {
+bool audioStreamStart(uint32_t rate, uint32_t bufferMs, String &err) {
   if (rate < 8000 || rate > 48000) { err = "rate must be 8000-48000"; return false; }
+  // Wait for this much before playing (and again after running dry). Kept well inside the buffer.
+  uint32_t maxMs = bufCap * 1000 / 2 / rate * 3 / 4;
+  primeMs = constrain(bufferMs, (uint32_t)100, min((uint32_t)3000, maxMs));
   xSemaphoreTake(mtx, portMAX_DELAY);
   stopLocked();                           // a stream pre-empts a clip
   xStreamBufferReset(sbuf);

@@ -22,8 +22,9 @@ bool clipUploadBegin(const char *name, size_t total, String &err);
 void clipUploadWrite(const uint8_t *d, size_t n);
 bool clipUploadEnd(String &err);
 
-// Live stream: 16-bit mono little-endian PCM. Starts playing once ~300 ms is buffered;
-// ends after stream_end once drained, or after 1 s with no data.
-bool audioStreamStart(uint32_t rate, String &err);
+// Live stream: 16-bit mono little-endian PCM. Starts playing once bufferMs is buffered (300 ms
+// suits speech; music likes 1-2 s), and waits for that much again if it runs dry. Ends after
+// stream_end once drained, after 1 s with no data, or when the sending connection closes.
+bool audioStreamStart(uint32_t rate, uint32_t bufferMs, String &err);
 void audioStreamData(const uint8_t *d, size_t n);   // safe from the web server task
 void audioStreamEnd();
