@@ -34,6 +34,7 @@
 #include "safety.h"
 #include "web.h"
 #include "show.h"
+#include "audio.h"
 #include "freddy_pcb_pins.h"
 
 const char *FW_BUILD = __DATE__ " " __TIME__;
@@ -70,6 +71,7 @@ void setup() {
   logf("freddy v%s (%s), reset reason %d", FW_VERSION, FW_BUILD, (int)esp_reset_reason());
 
   showsBegin();
+  audioBegin();
   webBegin();
 
   // Watchdog: if loop() hangs, reset. A reset drops every motor pin.

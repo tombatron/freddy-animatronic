@@ -7,7 +7,7 @@
 //
 // Each step is an API command run at time t (seconds from the start): "do" is the command name and
 // the other fields are its arguments (shoulder, elbow, eyes, leds, home). Steps on different parts
-// overlap naturally. "sound" and "say" steps are accepted and skipped until audio arrives (milestone 3).
+// overlap naturally. {"do":"sound","clip":"laugh"} plays a clip; "say" steps are skipped until voice (milestone 4).
 #pragma once
 #include <Arduino.h>
 

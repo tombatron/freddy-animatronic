@@ -15,6 +15,8 @@
 #include "safety.h"
 #include "page.h"
 #include "show.h"
+#include "audio.h"
+#include <LittleFS.h>
 
 static AsyncWebServer server(80);
 static AsyncWebSocket ws("/api");
@@ -50,6 +52,7 @@ static void onWs(AsyncWebSocket *, AsyncWebSocketClient *c, AwsEventType type, v
   if (type == WS_EVT_DISCONNECT) { forget(c->id()); return; }
   if (type != WS_EVT_DATA) return;
   AwsFrameInfo *info = (AwsFrameInfo *)arg;
+  if (info->opcode == WS_BINARY) { audioStreamData(data, len); return; }   // stream audio (any piece of any frame)
   if (!info->final || info->index != 0 || info->len != len || info->opcode != WS_TEXT) return;   // whole text frames only (for now)
   Msg m; m.client = c->id();
   size_t n = min(len, sizeof m.text - 1);
@@ -127,6 +130,36 @@ static void setupServer() {
       if (total > 32 * 1024) return;                 // the handler above reports it
       if (index == 0) { r->_tempObject = calloc(total + 1, 1); }   // freed by the server
       if (r->_tempObject && index + len <= total) memcpy((char *)r->_tempObject + index, data, len);
+    });
+
+  // Sound clips: GET /clips (list + free space), GET /clip?name=x (the WAV), POST /clip?name=x
+  // (body: a 16-bit PCM WAV; the page converts anything the browser can decode), DELETE /clip?name=x
+  server.on("/clips", HTTP_GET, [](AsyncWebServerRequest *r) { r->send(200, "application/json", clipsListJson()); });
+  server.on("/clip", HTTP_GET, [](AsyncWebServerRequest *r) {
+    String path = r->hasParam("name") ? clipPath(r->getParam("name")->value().c_str()) : "";
+    if (!path.length() || !LittleFS.exists(path)) { r->send(404, "text/plain", "no such clip"); return; }
+    r->send(LittleFS, path, "audio/wav");
+  });
+  server.on("/clip", HTTP_DELETE, [](AsyncWebServerRequest *r) {
+    bool ok = r->hasParam("name") && clipDelete(r->getParam("name")->value().c_str());
+    r->send(ok ? 200 : 404, "text/plain", ok ? "deleted" : "no such clip");
+  });
+  server.on("/clip", HTTP_POST,
+    [](AsyncWebServerRequest *r) {
+      if (r->_tempObject) { r->send(400, "text/plain", (const char *)r->_tempObject); return; }   // the start failed (freed by the server)
+      String err;
+      if (clipUploadEnd(err)) r->send(200, "text/plain", "saved");
+      else r->send(400, "text/plain", err);
+    },
+    nullptr,
+    [](AsyncWebServerRequest *r, uint8_t *data, size_t len, size_t index, size_t total) {
+      if (index == 0) {
+        String err;
+        if (!r->hasParam("name")) err = "name missing";
+        else if (!clipUploadBegin(r->getParam("name")->value().c_str(), total, err)) {}
+        if (err.length()) { r->_tempObject = strdup(err.c_str()); return; }
+      }
+      if (!r->_tempObject) clipUploadWrite(data, len);
     });
 
   ws.onEvent(onWs);

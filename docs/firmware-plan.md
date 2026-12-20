@@ -73,6 +73,7 @@ Each driver owns its hardware, never blocks, and is stepped from `loop()` (or it
 - **Stream input:** binary WebSocket frames of raw PCM, with a **300 ms jitter buffer in PSRAM** (the N16R8 has 8 MB, so buffers are cheap). Underruns play silence, and the stream ends after 1 s of silence.
 - **Volume** is a setting (software gain). The amp's hardware gain stays at 9 dB.
 - A stream **pre-empts** a clip, and STOP silences everything.
+- **Built (1.6.0):** clips are any 16-bit PCM WAV (8-48 kHz, mono or stereo) in LittleFS `/clips`; the page's Sounds tab converts whatever the browser can decode (MP3, M4A, WAV...) to 16 kHz mono first, with optional normalizing. The Control tab has a Sound card (clip, Play, Stop, volume). Shows play clips with `{"do":"sound","clip":"laugh"}`, and a show without a `length` waits for its sound to finish. Ending a show silences it. `tools/freddy-sound.py` (Python standard library; uses ffmpeg if present) streams a file or stdin live, uploads, plays and stops clips, and sets the volume.
 
 ### Inputs
 
@@ -156,7 +157,9 @@ One WebSocket at `/api` carries JSON text messages both ways, plus binary frames
 {"id": 8, "cmd": "elbow", "side": "R", "pos": 200, "ms": 1000}
 {"id": 9, "cmd": "eyes", "to": -50}
 {"id": 10, "cmd": "leds", "effect": "flicker", "level": 100}
-{"id": 11, "cmd": "sound", "clip": "laugh.wav"}
+{"id": 11, "cmd": "sound", "clip": "laugh"}
+{"id": 16, "cmd": "sound", "stop": true}
+{"id": 17, "cmd": "volume", "level": 70}
 {"id": 12, "cmd": "show", "name": "stock"}
 {"id": 13, "cmd": "mode", "mode": "armed"}
 {"id": 14, "cmd": "stop"}
@@ -176,7 +179,7 @@ After `stream`, binary frames are PCM until `{"cmd": "stream_end"}`.
 {"evt": "fault", "what": "shoulder_R", "why": "current"}
 ```
 
-**HTTP:** shows (1.5.0): `GET /shows` (list), `GET /show?name=x`, `POST /show?name=x` (body: the show JSON, validated before saving), `DELETE /show?name=x`. Clips later the same way. `POST /update` (firmware, PIN-protected), `GET /` (page, with the freddy.local → IP redirect).
+**HTTP:** shows (1.5.0): `GET /shows` (list), `GET /show?name=x`, `POST /show?name=x` (body: the show JSON, validated before saving), `DELETE /show?name=x`. Clips (1.6.0): `GET /clips` (list and free space), `GET /clip?name=x` (the WAV), `POST /clip?name=x` (body: a WAV), `DELETE /clip?name=x`. `POST /update` (firmware, PIN-protected), `GET /` (page, with the freddy.local → IP redirect).
 
 **Auth:** home network only. The API has an optional token (a setting) for when the PC side arrives. Settings and updates need the PIN.
 
@@ -235,7 +238,7 @@ Each ends with something that works on Freddy.
 | 2a | **Show engine:** JSON shows, play/stop from the page and the API, a Shows tab to write and edit them | A hand-written show plays from the Play button and ends at rest. Built in firmware 1.5.0 |
 | 2b | **The stock show, captured:** a harness Arduino on the spare stock box triggers the show and logs every output (elbow frames, shoulder and eye motor direction, LED PWM, a speaker envelope); a script turns the log into `stock.json`, and the audio is recorded from the speaker output | The recreated stock show plays from the Play button |
 | 2c | **Triggers and modes:** PIR, the jack, armed/manual/asleep | The PIR fires the stock show |
-| 3 | **Sound:** clips, the stream endpoint, sound steps in shows | A show plays a clip at the right moment; a PC script can stream audio |
+| 3 | **Sound:** clips, the stream endpoint, sound steps in shows | A show plays a clip at the right moment; a PC script can stream audio. Built in firmware 1.6.0 |
 | 4 | **Voice:** type-to-speak with presets, save as clip; the voice changer, shown only over HTTPS | Your son types a line and Freddy says it creepily; through the HTTPS name, he talks and Freddy speaks |
 | 5 | **Show builder** | A new show made entirely on a phone plays from the PIR |
 | 6 | **PC side** (whenever): AI reactions, Piper voices, camera | — |

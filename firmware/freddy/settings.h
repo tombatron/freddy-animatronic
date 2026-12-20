@@ -22,6 +22,7 @@ struct Settings {
   float vmotMin      = 4.5f;           // stop the shoulders if the motor rail stays below this
   float bootHome     = 1;              // 1 = home everything at boot
   float homeAfterMs  = 0;              // after the home switch closes while lowering: stop this long after it (0 = at contact)
+  float volume       = 60;             // sound volume, 0-100
   float swMode       = 1;
   float elMin[2]     = {ELBOW_MIN_R, ELBOW_MIN_L};   // elbow out (home) end
   float elMax[2]     = {ELBOW_MAX_R, ELBOW_MAX_L};   // elbow in end              // shoulder switches: 0 = none, 1 = rev A bodge, 2 = rev B

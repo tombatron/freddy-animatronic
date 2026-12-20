@@ -11,6 +11,7 @@
 #include "inputs.h"
 #include "safety.h"
 #include "show.h"
+#include "audio.h"
 
 static String reply(JsonVariantConst id, const char *evt, const char *msg = nullptr) {
   JsonDocument d;
@@ -31,7 +32,7 @@ static int sides(const char *s) {
 }
 
 static bool isMotion(const char *c) {
-  static const char *M[] = {"home", "shoulder", "elbow", "eyes", "leds", "arm_calibrate", "eyes_calibrate"};
+  static const char *M[] = {"home", "shoulder", "elbow", "eyes", "leds", "sound", "stream", "arm_calibrate", "eyes_calibrate"};
   for (auto m : M) if (!strcmp(c, m)) return true;
   return false;
 }
@@ -44,7 +45,7 @@ static String run(JsonObjectConst d, bool &unlocked, bool fromShow) {
   auto err = [&](const char *m) { return reply(id, "error", m); };
 
   if (fromShow) {
-    static const char *SHOW_OK[] = {"home", "shoulder", "elbow", "eyes", "leds"};
+    static const char *SHOW_OK[] = {"home", "shoulder", "elbow", "eyes", "leds", "sound"};
     bool allowed = false;
     for (auto c : SHOW_OK) if (!strcmp(cmd, c)) allowed = true;
     if (!allowed) return err("not allowed in a show");
@@ -106,6 +107,25 @@ static String run(JsonObjectConst d, bool &unlocked, bool fromShow) {
     ledsSet(e, d["level"] | ledsLevel());
     return ok();
   }
+
+  if (!strcmp(cmd, "sound")) {
+    if (d["stop"] | false) { audioStop(); return ok(); }
+    const char *c = d["clip"] | "";
+    String e;
+    if (!audioPlay(c, e)) return err(e.c_str());
+    return ok();
+  }
+  if (!strcmp(cmd, "volume")) {
+    if (!d["level"].is<float>()) return err("level missing");
+    settingSet("volume", d["level"]);
+    return ok();
+  }
+  if (!strcmp(cmd, "stream")) {
+    String e;
+    if (!audioStreamStart(d["rate"] | 16000, e)) return err(e.c_str());
+    return ok("streaming");
+  }
+  if (!strcmp(cmd, "stream_end")) { audioStreamEnd(); return ok(); }
 
   if (!strcmp(cmd, "unlock")) {
     const char *p = d["pin"] | "";
@@ -169,6 +189,9 @@ String apiState() {
   d["evt"] = "state";
   d["ver"] = FW_VERSION;
   d["booted"] = bootDone();
+  JsonObject au = d["audio"].to<JsonObject>();
+  au["now"] = audioNow();
+  au["vol"] = (int)S.volume;
   if (showRunning()) {
     JsonObject sh = d["show"].to<JsonObject>();
     sh["name"] = showName();

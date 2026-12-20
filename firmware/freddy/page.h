@@ -1,4 +1,4 @@
-// The web page: Control, Shows, Status and Settings tabs. Plain JavaScript over the /api WebSocket
+// The web page: Control, Shows, Sounds, Status and Settings tabs. Plain JavaScript over the /api WebSocket
 // (the same JSON API the PC will use), so there's one way to drive Freddy.
 #pragma once
 
@@ -36,6 +36,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .btn:active{transform:scale(.97)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .btn:disabled{opacity:.45}
+a.btn{text-decoration:none}
 .btn.sel{outline:3px solid var(--accent);outline-offset:-3px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .row .btn{flex:1}
@@ -70,7 +71,7 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
 <body>
 <header>
   <h1>Freddy</h1><span class="dot" id="conn" title="connection"></span><span class="sub" id="ver"></span>
-  <nav><button data-tab="control" class="sel">Control</button><button data-tab="shows">Shows</button><button data-tab="status">Status</button><button data-tab="settings">Settings</button></nav>
+  <nav><button data-tab="control" class="sel">Control</button><button data-tab="shows">Shows</button><button data-tab="sounds">Sounds</button><button data-tab="status">Status</button><button data-tab="settings">Settings</button></nav>
   <button id="stop">STOP</button>
 </header>
 <main>
@@ -121,6 +122,13 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
     <div class="bar"><i id="showBar"></i></div><div class="sub" id="showText">&nbsp;</div>
   </div>
   <div class="card">
+    <h2>Sound</h2>
+    <div class="row"><select class="btn" id="clipSel" style="flex:2"></select><button class="btn primary" id="clipPlay">Play</button><button class="btn" id="clipStop">Stop</button></div>
+    <div class="sub">Volume <span id="volVal"></span></div>
+    <input type="range" id="vol" min="0" max="100" step="5">
+    <div class="sub" id="audioText">&nbsp;</div>
+  </div>
+  <div class="card">
     <h2>Everything</h2>
     <div class="row"><button class="btn primary" id="homeAll">Home everything</button></div>
     <div class="sub">Elbows out, arms down until they touch, eyes to center.</div>
@@ -142,8 +150,20 @@ pre{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:8px 0 0}
 {"t": 2,   "do": "eyes", "to": -100..100}       {"t": 2, "do": "eyes", "sweep": true|false}
 {"t": 3,   "do": "leds", "effect": "off|steady|breathe|flicker|stock_flicker", "level": 0..100}
 {"t": 9,   "do": "home"}
-{"t": 4,   "do": "sound", "clip": "x.wav"}   (skipped until sound is added)
+{"t": 4,   "do": "sound", "clip": "laugh"}     (a clip from the Sounds tab)   {"t": 9, "do": "sound", "stop": true}
 Raising takes about 3.7 s (right) and 4.4 s (left); lowering about 2.5 to 3 s.</pre></details>
+  </div>
+</section>
+
+<section id="tab-sounds" class="grid hide">
+  <div class="card" style="grid-column:1/-1"><h2>Sounds</h2><div id="clipList"></div><div class="sub" id="clipSpace" style="margin-top:8px">&nbsp;</div></div>
+  <div class="card" style="grid-column:1/-1"><h2>Add a sound</h2>
+    <div class="sub">Any audio file this browser can play (MP3, M4A, WAV...). It's converted here to 16 kHz mono before uploading, about 32 KB per second.</div>
+    <div class="row"><input type="file" id="clipFile" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg"></div>
+    <label class="set" style="grid-template-columns:100px 1fr"><span>Name</span><input id="clipName" placeholder="laugh" autocapitalize="off" autocorrect="off"></label>
+    <label class="sub" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="clipNorm" checked> Make it loud (scale the loudest moment to near full volume)</label>
+    <div class="row"><button class="btn primary" id="clipUp">Add sound</button></div>
+    <div class="bar"><i id="clipBar"></i></div><div class="sub" id="clipMsg">&nbsp;</div>
   </div>
 </section>
 
@@ -203,7 +223,8 @@ connect();
 $$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.toggle('sel',x===b));
   $$('main>section').forEach(s=>s.classList.toggle('hide',s.id!=='tab-'+b.dataset.tab));
   if(b.dataset.tab==='settings'&&unlocked)send({cmd:'settings'});
-  if(b.dataset.tab==='shows')loadShows()});
+  if(b.dataset.tab==='shows')loadShows();
+  if(b.dataset.tab==='sounds')loadClips()});
 
 // controls
 $('#stop').onclick=()=>send({cmd:'stop'});
@@ -224,6 +245,8 @@ $('#ledLevel').oninput=()=>{dragging=$('#ledLevel');$('#ledVal').textContent=$('
 $('#ledLevel').onchange=()=>{dragging=null;send({cmd:'leds',level:+$('#ledLevel').value})};
 
 function render(m){st=m;$('#ver').textContent='v'+m.ver;
+  const au=m.audio||{};$('#audioText').textContent=au.now?'Playing: '+au.now:'\u00a0';
+  if(dragging!==$('#vol')){$('#vol').value=au.vol;$('#volVal').textContent=au.vol+'%'}
   const sh=m.show;$('#play').disabled=!!sh;$('#showBar').style.width=sh?Math.min(100,100*sh.t/Math.max(sh.len,0.5))+'%':'0';
   $('#showText').textContent=sh?`Playing ${sh.name}: ${sh.t.toFixed(1)} of ${sh.len.toFixed(1)} s`:'\u00a0';
   for(const side of ['R','L']){const a=$(`.arm[data-side=${side}]`),s=m.shoulders[side],e=m.elbows[side];
@@ -286,6 +309,51 @@ $('#edDelete').onclick=async()=>{const n=$('#edName').value.trim();if(!n||!confi
 $('#newShow').onclick=()=>{$('#edName').value='';$('#edText').value=TEMPLATE;$('#edMsg').textContent='Pick a file name, then Save';$('#edName').focus()};
 $('#play').onclick=()=>{const n=$('#showSel').value;if(n)send({cmd:'show',name:n})};
 loadShows();
+
+// sounds
+$('#vol').oninput=()=>{dragging=$('#vol');$('#volVal').textContent=$('#vol').value+'%'};
+$('#vol').onchange=()=>{dragging=null;send({cmd:'volume',level:+$('#vol').value})};
+$('#clipPlay').onclick=()=>{const c=$('#clipSel').value;if(c)send({cmd:'sound',clip:c})};
+$('#clipStop').onclick=()=>send({cmd:'sound',stop:true});
+async function loadClips(){let d;try{d=await (await fetch('/clips')).json()}catch(e){toast('Couldn\'t load sounds');return}
+  const sel=$('#clipSel'),cur=sel.value;
+  sel.innerHTML=d.clips.map(c=>`<option value="${esc(c.name)}">${esc(c.name)} (${c.seconds.toFixed(1)} s)</option>`).join('')||'<option value="">(no sounds yet)</option>';
+  if(d.clips.some(c=>c.name===cur))sel.value=cur;
+  $('#clipList').innerHTML=d.clips.map(c=>`<div class="showrow"><div><b>${esc(c.name)}</b><div class="sub">${c.seconds.toFixed(1)} s \u00b7 ${Math.round(c.bytes/1024)} KB</div></div>
+    <button class="btn primary" data-cplay="${esc(c.name)}">Play</button><a class="btn" href="/clip?name=${encodeURIComponent(c.name)}" download="${esc(c.name)}.wav">Save</a><button class="btn" data-cdel="${esc(c.name)}">Delete</button></div>`).join('')||'<div class="sub">No sounds yet.</div>';
+  $('#clipSpace').textContent=`${(d.free/1048576).toFixed(1)} MB free of ${(d.total/1048576).toFixed(1)} MB (about ${Math.floor(d.free/32000/60)} min of sound)`;
+  $$('[data-cplay]').forEach(b=>b.onclick=()=>send({cmd:'sound',clip:b.dataset.cplay}));
+  $$('[data-cdel]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete '+b.dataset.cdel+'?'))return;
+    const r=await fetch('/clip?name='+encodeURIComponent(b.dataset.cdel),{method:'DELETE'});if(!r.ok)toast(await r.text());loadClips()})}
+$('#clipFile').onchange=()=>{const f=$('#clipFile').files[0];if(f&&!$('#clipName').value)
+  $('#clipName').value=f.name.replace(/\.[^.]*$/,'').toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,24)};
+// Decode with the browser, resample to 16 kHz mono, (optionally) normalize, and write a 16-bit WAV.
+async function toWav(file,normalize){
+  const data=await file.arrayBuffer(),AC=window.AudioContext||window.webkitAudioContext,ac=new AC();
+  const audio=await new Promise((ok,bad)=>ac.decodeAudioData(data,ok,bad));if(ac.close)ac.close();
+  const rate=16000,len=Math.max(1,Math.ceil(audio.duration*rate));
+  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext,oac=new OAC(1,len,rate);
+  const src=oac.createBufferSource();src.buffer=audio;src.connect(oac.destination);src.start(0);
+  const out=await new Promise(ok=>{oac.oncomplete=e=>ok(e.renderedBuffer);const p=oac.startRendering();if(p&&p.then)p.then(ok)});
+  const d=out.getChannelData(0);let peak=0;for(let i=0;i<d.length;i++)peak=Math.max(peak,Math.abs(d[i]));
+  const g=normalize&&peak>0.001?0.95/peak:1,buf=new ArrayBuffer(44+len*2),v=new DataView(buf);
+  const str=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  str(0,'RIFF');v.setUint32(4,36+len*2,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,len*2,true);
+  for(let i=0;i<len;i++)v.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,d[i]*g))*32767),true);
+  return {blob:new Blob([buf],{type:'audio/wav'}),seconds:len/rate}}
+$('#clipUp').onclick=async()=>{const f=$('#clipFile').files[0],n=$('#clipName').value.trim(),msg=$('#clipMsg');
+  if(!f){msg.textContent='Pick a file first';return}
+  if(!/^[a-z0-9_-]{1,24}$/.test(n)){msg.textContent='Name: 1 to 24 of a-z, 0-9, _ and -';return}
+  msg.textContent='Converting...';let w;
+  try{w=await toWav(f,$('#clipNorm').checked)}catch(e){msg.textContent='This browser can\'t read that file ('+(e&&e.message||e)+')';return}
+  msg.textContent=`Uploading ${w.seconds.toFixed(1)} s...`;
+  const x=new XMLHttpRequest();x.open('POST','/clip?name='+encodeURIComponent(n));x.setRequestHeader('Content-Type','audio/wav');
+  x.upload.onprogress=e=>{if(e.lengthComputable)$('#clipBar').style.width=(100*e.loaded/e.total)+'%'};
+  x.onload=()=>{msg.textContent=x.status===200?`Added "${n}" (${w.seconds.toFixed(1)} s)`:'Not saved: '+x.responseText;$('#clipBar').style.width='0';
+    if(x.status===200){$('#clipFile').value='';$('#clipName').value='';loadClips()}};
+  x.onerror=()=>{msg.textContent='Upload failed'};x.send(w.blob)};
+loadClips();
 
 // settings
 $('#unlock').onclick=()=>{pin=$('#pinIn').value;send({cmd:'unlock',pin})};

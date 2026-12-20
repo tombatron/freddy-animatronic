@@ -8,6 +8,7 @@
 #include "shoulders.h"
 #include "eyes.h"
 #include "leds.h"
+#include "audio.h"
 
 const size_t MAX_SHOW_BYTES = 32 * 1024;
 const int MAX_STEPS = 600;
@@ -53,6 +54,7 @@ static bool validate(JsonDocument &d, String &err) {
     if (!s["t"].is<float>() || s["t"].as<float>() < 0) { err = "step " + String(i) + ": \"t\" must be seconds >= 0"; return false; }
     const char *d2 = s["do"] | "";
     if (!knownDo(d2)) { err = "step " + String(i) + ": unknown \"do\": \"" + String(d2) + "\""; return false; }
+    if (!strcmp(d2, "sound") && !s["clip"].is<const char *>() && !(s["stop"] | false)) { err = "step " + String(i) + ": sound needs \"clip\""; return false; }
   }
   return true;
 }
@@ -173,6 +175,7 @@ bool showPlay(const char *name, String &err) {
 static void finish(const char *how) {
   running = false;
   logf("show \"%s\" %s", name_, how);
+  audioStop();
   if (rest) { homeAll(); ledsSet(ledsBefore, levelBefore); }
   name_[0] = 0;
 }
@@ -181,6 +184,7 @@ void showStop(const char *why) {
   if (!running) return;
   running = false;
   ledsSet(ledsBefore, levelBefore);    // the eye lights go back to how they were before the show
+  audioStop();
   logf("show \"%s\" stopped (%s)", name_, why);
   name_[0] = 0;
 }
@@ -200,10 +204,12 @@ void showStep(uint32_t now) {
     int idx = order[next] + 1;
     next++;
     const char *what = s["do"] | "";
-    if (!strcmp(what, "sound") || !strcmp(what, "say")) {
-      if (!skippedAudio) { skippedAudio = true; logf("show: sound steps are skipped until audio is added"); }
+    if (!strcmp(what, "say")) {
+      if (!skippedAudio) { skippedAudio = true; logf("show: \"say\" steps are skipped until voice is added"); }
       continue;
     }
+    if (!strcmp(what, "sound") && s["clip"].is<const char *>())
+      movesEndT = max(movesEndT, s["t"].as<float>() + audioClipSeconds(s["clip"]));
     // The step as an API command: "do" becomes "cmd", "t" is dropped.
     JsonDocument c;
     for (JsonPair p : s) if (strcmp(p.key().c_str(), "t") && strcmp(p.key().c_str(), "do")) c[p.key()] = p.value();
@@ -216,6 +222,6 @@ void showStep(uint32_t now) {
   if (next < nSteps) return;
   if (length_ > 0) { if (t >= length_) finish("finished"); return; }
   // No length given: end once every move from the last steps is done.
-  bool moving = shoulderInfo(RIGHT).moving || shoulderInfo(LEFT).moving || strcmp(eyesInfo().phase, "seeking") == 0;
+  bool moving = shoulderInfo(RIGHT).moving || shoulderInfo(LEFT).moving || strcmp(eyesInfo().phase, "seeking") == 0 || audioNow()[0];
   if (t >= movesEndT && (!moving || t >= lastStepT + END_GRACE_S)) finish("finished");
 }
