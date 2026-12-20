@@ -117,7 +117,7 @@ A show is a **timeline**: a list of steps, each at a time offset from the start,
 
 - `say` steps are rendered to a clip when the show is saved in the builder (see Voice), so a show never needs a phone or PC to run.
 - Every show ends with Freddy at rest: at the end the engine homes everything and restores the eye lights to what they were before (`"rest": false` skips that). `length` is optional; without it the show ends when the last step's moves are done.
-- **Built (1.5.0):** files in LittleFS `/shows`, a demo show created on first boot, play from the Control tab's Shows card or the Shows tab (which has a JSON editor), `{"cmd":"show","name":"x"}` over the API. STOP or any manual move ends a running show; a new fault during a show stops everything. `sound`/`say` steps are accepted and skipped until milestone 3.
+- **Built (1.5.0):** files in LittleFS `/shows`, a demo show created on first boot, play from the Control tab's Shows card or the Shows tab (which has a JSON editor), `{"cmd":"show","name":"x"}` over the API. STOP or any manual move ends a running show and stops everything it started (1.5.1), then the manual move runs; a new fault during a show stops everything. `sound`/`say` steps are accepted and skipped until milestone 3.
 - **The stock show** ships as `/shows/stock.json`. What it does (as watched, Dec 2026), with timings from the captures (`right_arm_run*.csv`, `left_shoulder.csv`, `head_show.csv`, `right_elbow_uart_9600.txt`):
   1. Eyes start sweeping and light up.
   2. The **right shoulder lifts** (about 4 s at ~43%) and the **right elbow comes all the way in** (the right hand holds the prop microphone up to Freddy's mouth; captured frame: go to 200 in 1000 ms).

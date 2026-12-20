@@ -49,7 +49,7 @@ static String run(JsonObjectConst d, bool &unlocked, bool fromShow) {
     for (auto c : SHOW_OK) if (!strcmp(cmd, c)) allowed = true;
     if (!allowed) return err("not allowed in a show");
   } else if (showRunning() && isMotion(cmd)) {
-    showStop("manual control");      // the page always wins
+    stopAll("manual control");       // the page always wins: end the show and everything it started
   }
 
   if (!strcmp(cmd, "stop")) { stopAll("command"); return ok(); }
