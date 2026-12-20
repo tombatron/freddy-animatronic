@@ -269,7 +269,7 @@ connect();
 $$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.toggle('sel',x===b));
   $$('main>section').forEach(s=>s.classList.toggle('hide',s.id!=='tab-'+b.dataset.tab));
   if(b.dataset.tab==='settings'&&unlocked)send({cmd:'settings'});
-  if(b.dataset.tab==='shows')loadShows();
+  if(b.dataset.tab==='shows'){loadShows();loadClips()}
   if(b.dataset.tab==='sounds')loadClips()});
 
 // controls
@@ -411,6 +411,7 @@ function bEdit(){const box=$('#stepEd'),s=B.steps[bSel];if(!s){box.classList.add
       <select class="btn" data-k="speaker" style="flex:1">${Object.keys(NAMES).map(v=>opt(v,s.speaker||'ryan',NAMES[v])).join('')}</select></div>
       <div class="sub">Speed ${Math.round((s.speed||1)*100)}%</div><input type="range" data-k="speed" data-num min="0.5" max="1.3" step="0.05" value="${s.speed||1}">`;
     else if(kind==='clip'){const names=Object.keys(clipSecs).filter(n=>n[0]!=='_');
+      if(!names.length&&!bEdit.fetched){bEdit.fetched=true;loadClips().then(()=>{if(B.steps[bSel]===s)bEdit()})}
       f+=`<div class="row"><select class="btn" data-k="clip" style="flex:1">${names.map(n=>opt(n,s.clip,n+' ('+clipSecs[n].toFixed(1)+' s)')).join('')||'<option value="">(add sounds on the Sounds tab)</option>'}</select></div>`;
       if(!s.clip&&names.length)s.clip=names[0]}}
   else f=`<div class="sub">Elbows out, arms down, eyes to the center.</div>`;
@@ -473,6 +474,7 @@ $('#clipPlay').onclick=()=>{const c=$('#clipSel').value;if(c)send({cmd:'sound',c
 $('#clipStop').onclick=()=>send({cmd:'sound',stop:true});
 async function loadClips(){let d;try{d=await (await fetch('/clips')).json()}catch(e){toast('Couldn\'t load sounds');return}
   const sel=$('#clipSel'),cur=sel.value;
+  clipSecs={};d.clips.forEach(c=>clipSecs[c.name]=c.seconds);   // the show builder's list too
   d.clips=d.clips.filter(c=>c.name[0]!=='_');   // _say-... are spoken lines made for shows
   sel.innerHTML=d.clips.map(c=>`<option value="${esc(c.name)}">${esc(c.name)} (${c.seconds.toFixed(1)} s)</option>`).join('')||'<option value="">(no sounds yet)</option>';
   if(d.clips.some(c=>c.name===cur))sel.value=cur;
