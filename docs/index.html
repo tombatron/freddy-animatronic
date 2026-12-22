@@ -113,6 +113,15 @@ pre { background: var(--code); border: 1px solid var(--line); border-radius: 12p
 .checks li span { color: var(--mute); font-size: 15.5px; }
 .callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 14px 18px; border-radius: 0 12px 12px 0; margin: 22px 0; }
 
+/* video */
+.hero-vid { background: #222; }
+.hero-vid video { display: block; width: 100%; aspect-ratio: 4 / 5; max-height: 600px; object-fit: cover; }
+.clips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 28px; }
+.clip { margin: 0; }
+.clip video { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 14px; border: 1px solid var(--line); background: #222; }
+.clip figcaption { color: var(--mute); font-size: 14px; margin-top: 8px; }
+@media (max-width: 860px) { .clips { grid-template-columns: 1fr 1fr; } }
+
 /* story */
 .story { max-width: 720px; }
 .story p { margin: 0 0 16px; font-size: 18px; }
@@ -168,7 +177,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
         <a class="btn" href="https://github.com/tombatron/freddy-animatronic">View the repository</a>
       </div>
     </div>
-    <div class="frame"><img src="site/pcb_3d.jpg" alt="3D render of the Freddy controller PCB with its socketed modules" width="1200" height="874"></div>
+    <div class="frame hero-vid"><video src="site/video/freddy-controls.mp4" poster="site/video/freddy-controls.jpg" autoplay muted loop playsinline aria-label="Freddy raising both arms, controlled from the web page on a laptop"></video></div>
   </div>
 </header>
 
@@ -221,6 +230,13 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
     <div class="card"><div class="tag">smarts</div><h3>Knows where his arms are</h3><p>Limit switches and current sensing stop the shoulders at the ends; a magnetic sensor tells the eyes where they're pointing.</p></div>
     <div class="card"><div class="tag">upkeep</div><h3>Updates over WiFi</h3><p>One command pulls the latest code, builds it and installs it on Freddy without unplugging anything.</p></div>
   </div>
+  <div class="clips">
+    <figure class="clip"><video data-src="site/video/eyes-sweep.mp4" poster="site/video/eyes-sweep.jpg" muted loop playsinline preload="none"></video><figcaption>Eyes side to side, aimed with a magnetic angle sensor.</figcaption></figure>
+    <figure class="clip"><video data-src="site/video/eye-lights.mp4" poster="site/video/eye-lights.jpg" muted loop playsinline preload="none"></video><figcaption>Eye lights, switched from the page.</figcaption></figure>
+    <figure class="clip"><video data-src="site/video/right-arm.mp4" poster="site/video/right-arm.jpg" muted loop playsinline preload="none"></video><figcaption>Right arm: shoulder and elbow, bringing the microphone in.</figcaption></figure>
+    <figure class="clip"><video data-src="site/video/left-arm.mp4" poster="site/video/left-arm.jpg" muted loop playsinline preload="none"></video><figcaption>Left arm: shoulder up, elbow in and out.</figcaption></figure>
+  </div>
+  <p class="cap">Silent clips, filmed on the bench.</p>
   <div class="timeline" style="margin-top:34px">
     <div class="step"><span class="dot"></span><b>Listen</b><small>Tap every cable, log voltages, capture the stock show</small></div>
     <div class="step"><span class="dot"></span><b>Decode</b><small>Elbow serial frames and checksum cracked</small></div>
@@ -416,5 +432,13 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
   <a href="https://github.com/tombatron/freddy-animatronic">github.com/tombatron/freddy-animatronic</a>
 </div></footer>
 
+<script>
+// The clips load and play only while on screen (they're muted, so browsers allow autoplay).
+const io = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => {
+  const v = e.target;
+  if (e.isIntersecting) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause();
+}), { rootMargin: '200px' });
+document.querySelectorAll('video[data-src]').forEach(v => io ? io.observe(v) : (v.src = v.dataset.src, v.autoplay = true));
+</script>
 </body>
 </html>
