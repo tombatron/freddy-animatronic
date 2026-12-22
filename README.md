@@ -1,66 +1,99 @@
 # Freddy Animatronic: custom controller
 
-Reverse-engineering the control board of a Spirit Halloween Freddy Fazbear animatronic, so it can be replaced with an ESP32-S3 that runs custom reactions (and later, sound and AI).
+A Spirit Halloween Freddy Fazbear animatronic does one fixed 30-second show. This project reverse-engineered every cable, replaced the stock control box with a custom ESP32-S3 board, and gave Freddy new firmware. He can now be driven live from a web page, play shows built on a timeline, play any sound, and say whatever you type in a creepy voice.
 
-**Project site:** [tombatron.github.io/freddy-animatronic](https://tombatron.github.io/freddy-animatronic/), the whole story on one page.
+It started as a summer reading challenge prize and a dad who said customizing it would be easy. **The story, and the project in one page:** [tombatron.github.io/freddy-animatronic](https://tombatron.github.io/freddy-animatronic/).
 
-**Status (December 2026):** Phase 1 (listen and decode) is complete. Phase 2 (a custom, drop-in controller board) has hardware: the [rev A PCB](docs/phase2-pcb.md) is built and brought up ([checklist](docs/revA-bringup.md)), and runs the head, both shoulders, both elbows and the speaker from [`freddy_pcb_test`](firmware/freddy_pcb_test/). Rev B, with everything rev A taught folded in (including readable shoulder limit switches), is designed and ready to order for anyone who wants to build one. Next: show firmware on the PCB.
+Built with a lot of help from Claude. Not affiliated with Spirit Halloween or the makers of Five Nights at Freddy's.
+
+## Status (December 2026)
+
+- **Phase 1, listen and decode:** complete. Every cable is mapped, and the elbow servos' serial protocol and checksum are cracked.
+- **Phase 2, a drop-in controller board:** [rev A](docs/phase2-pcb.md) is built (by PCBWay), brought up ([checklist](docs/revA-bringup.md)) and running Freddy. Rev B folds in everything rev A taught, including readable shoulder limit switches. It's designed and ready to order, but not built.
+- **Firmware:** [`firmware/freddy`](firmware/freddy/), version 1.10.0. From the [firmware plan](docs/firmware-plan.md):
+
+| Milestone | What | Status |
+| --- | --- | --- |
+| 1 | Core and live control: drivers, safety, API, web page, over-the-air updates | Done |
+| 2a | Show engine: JSON shows, play from the page or the API, start part way in | Done |
+| 2b | Recreate the stock show by capturing the spare control box | Shelved for now |
+| 2c | Triggers and modes: PIR, trigger jack, armed/manual/asleep | Waiting on the PIR being wired up |
+| 3 | Sound: clips, live streaming, sound steps in shows | Done |
+| 4 | Voice: type-to-speak (Piper neural voices, eSpeak fallback) with creepy/demon/robot effects | Done. The live voice changer is built, but needs HTTPS (a home server), so it stays hidden |
+| 5 | Show builder: a timeline on the page | Done |
+
+**Known issues:** the Piper voices are too heavy for an iPad (a laptop works; the iPad does everything else). The right shoulder strains during boot and USB flashing until a pull-up is added (see [phase2-pcb.md](docs/phase2-pcb.md)); updating over WiFi avoids most of it.
 
 | Part | What it is | Status |
 | --- | --- | --- |
-| Shoulders | Reversing DC motor (~2 Ω) + home and top limit switches | Decoded and driven from the PCB, both arms |
-| Elbows | Smart serial servo module, 9600 baud, custom frames | Decoded and driven from the PCB |
-| Eyes | Sweep motor (cam disc), LEDs; the home switch broke and was replaced by an AS5600 angle sensor | Driven from the PCB, positioned by angle |
-| Trigger | 3.5mm jack, contact closure | Confirmed |
-| PIR motion sensor | 3-wire sensor | Measured: yellow = ~7V power, orange = signal (~1.3V on motion) |
+| Shoulders | Reversing DC motor (~2 Ω), with home and top limit switches | Driven with current sensing; the switches are read through a small bodge on rev A |
+| Elbows | Smart serial servo modules, 9600 baud, custom 9-byte frames | Driven directly, within adjustable limits |
+| Eyes | Sweep motor on a cam disc, plus LEDs. The home switch broke and was replaced by an AS5600 angle sensor | Calibrated by one sweep, five positions, sweep mode, LED effects |
+| Speaker | MAX98357A I2S amp on the board | Clips, live streams and voices |
+| Trigger | 3.5 mm jack, contact closure | On the board and read; not used for anything yet (milestone 2c) |
+| PIR motion sensor | 3-wire sensor: yellow = ~7 V power, orange = signal (~1.3 V on motion) | Not connected yet |
 
-## System overview
+## How it fits together
 
 ```mermaid
 flowchart LR
-    PSU["7.2V 4A adapter"] --> PB["Power breakout<br/>5A fuse + GND tap"]
-    PB --> SB["Stock board SD03-122<br/>(FMD FT60E122 MCU)"]
-    SB -- "cable 1: H-bridge" --> SH["Shoulder motors x2"]
-    SB -- "cable 3: 3.3V, GND, switch" --> SS["Shoulder switches x2"]
-    SB -- "cable 2: 7V, GND, 9600 serial" --> EL["Elbow servo modules x2"]
-    SB -- "head 3: switched" --> EM["Eye sweep motor"]
-    SB -- "head 1: pull-up" --> EH["Eye home switch"]
-    SB -- "head 2: switched" --> LED["Eye LEDs"]
-    PIR["PIR sensor"] --> SB
-    TRIG["Trigger jack"] --> SB
+    PSU["7.2V 4A adapter"] --> CB["Controller board<br/>ESP32-S3"]
+    CB -- "2x DRV8874 + current sense" --> SH["Shoulder motors"]
+    SW["Shoulder switches"] --> CB
+    CB -- "2x UART, 9600 baud" --> EL["Elbow servos"]
+    CB -- "TB6612" --> EYE["Eye motor + LEDs"]
+    AS["AS5600 eye angle<br/>(Qwiic)"] --> CB
+    CB -- "MAX98357A" --> SPK["Speaker"]
+    PIR["PIR / trigger jack"] --> CB
+    CB <-- "WiFi: web page + JSON WebSocket API" --> UI["Laptop / iPad browser<br/>PC scripts"]
 ```
 
-In Phase 2 the stock board is removed and an ESP32-S3 controller plugs into the same connectors.
+The board plugs into Freddy's own connectors through short pigtails, so nothing on Freddy is cut. The stock wiring, before any of this, is in the [hardware map](docs/hardware-map.md).
+
+## Running Freddy
+
+1. **Build the board.** Order it from the fab files, test the bare board, and assemble it one step at a time. See [phase2-pcb.md](docs/phase2-pcb.md), the [pre-solder test](docs/revA-board-pretest.md) and the [bring-up checklist](docs/revA-bringup.md). [`freddy_pcb_test`](firmware/freddy_pcb_test/) checks every subsystem from a web page.
+2. **Flash the firmware.** Copy `firmware/freddy/secrets.h.example` to `secrets.h` and fill in your WiFi. Without it, Freddy starts his own access point instead. Libraries: ESP Async WebServer and Async TCP (ESP32Async), and ArduinoJson 7. Board settings: ESP32S3 Dev Module, USB CDC On Boot **Enabled**, Flash 16MB, PSRAM OPI, Partition Scheme **Custom**. With arduino-cli:
+   ```bash
+   arduino-cli compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=custom firmware/freddy
+   ```
+3. **Calibrate.** Open `http://freddy.local` (it redirects to the IP). In Settings (PIN 1987 until you change it), calibrate the eyes and each arm, and adjust the elbow limits if needed.
+4. **Update over WiFi from then on:** `tools/deploy-freddy.sh` pulls, builds and installs. Or upload `freddy.ino.bin` from Settings.
+
+The page has five tabs. **Control** has the arms, eyes, lights, sound, Say something and the show picker. **Shows** has the show builder, **Sounds** your clips, **Status** the readings and log, and **Settings** the calibration and tuning. A PC can do everything the page does through the WebSocket API at `/api` (documented in [firmware-plan.md](docs/firmware-plan.md) and `firmware/freddy/api.h`). `tools/freddy-sound.py` streams and uploads sound from the command line.
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
 | [docs/hardware-map.md](docs/hardware-map.md) | Every cable and wire, with its role and measured voltages |
-| [docs/arms.md](docs/arms.md) | Shoulder drive, shoulder switch, elbow overview, measured ranges |
+| [docs/arms.md](docs/arms.md) | Shoulder drive, shoulder switches, elbow overview, measured ranges |
 | [docs/elbow-protocol.md](docs/elbow-protocol.md) | The elbow serial protocol and checksum, and how it was cracked |
 | [docs/head.md](docs/head.md) | Eye motor, home switch and LEDs |
 | [docs/phase1-harness.md](docs/phase1-harness.md) | How the listening harness, tap boards and test rigs are built |
 | [docs/tooling.md](docs/tooling.md) | Arduino IDE, picocom, PulseView/sigrok setup (Arch Linux and Windows) |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Lessons learned the hard way |
 | [docs/phase2-plan.md](docs/phase2-plan.md) | Requirements and parts for the custom controller |
-| [docs/head-bench-test.md](docs/head-bench-test.md) | Head bench test: what else can the eyes do (speed, reverse, aim, glances, LED effects)? |
+| [docs/head-bench-test.md](docs/head-bench-test.md) | Head bench test: what else can the eyes do? |
 | [docs/phase2-power-test.md](docs/phase2-power-test.md) | Breadboard power test: does the 5V rail survive a shoulder lift? |
-| [docs/firmware-plan.md](docs/firmware-plan.md) | Plan for the final firmware: drivers, safety, show engine and format, voice, API, web pages, milestones |
-| [docs/phase2-pcb.md](docs/phase2-pcb.md) | Controller PCB (rev A built, rev B ready): KiCad project, GPIO map, connectors, bring-up results, ordering, enclosure |
+| [docs/phase2-pcb.md](docs/phase2-pcb.md) | The controller PCB (rev A built, rev B ready): KiCad project, GPIO map, connectors, bring-up results and bodges, ordering, enclosure |
 | [docs/revA-bringup.md](docs/revA-bringup.md) · [docs/revA-board-pretest.md](docs/revA-board-pretest.md) | Bring-up checklist, and a trace-by-trace test of a bare board before soldering |
-| [docs/future-improvements.md](docs/future-improvements.md) | Later upgrades: eye angle sensor (AS5600 on the eye pivot), stock-compatible eye switch replacement, servo-driven eyes + radar tracking |
-| [hardware/controller/](hardware/controller/) | KiCad project, fab files for JLCPCB, renders, enclosure, BOM, net list |
+| [docs/firmware-plan.md](docs/firmware-plan.md) | The firmware: design, safety, show format, sound, voice, API, web page, milestones, and what was learned on the bench |
+| [docs/future-improvements.md](docs/future-improvements.md) | Later upgrades: servo-driven eyes, radar tracking, eye sensor mounting notes |
+| [docs/index.html](docs/index.html) | The project site (GitHub Pages) |
+| [hardware/controller/](hardware/controller/) | KiCad project, fab files (in JLCPCB's format; rev A was made by PCBWay), renders, enclosure, BOM, net list |
 | [schematics/](schematics/) | Phase 1 SVG schematics (`tools/make_schematics.py`) and the controller schematic exported from KiCad |
-| [firmware/](firmware/) | ESP32-S3 Arduino sketches (loggers, sniffer, elbow controllers) |
-| [tools/](tools/) | `deploy-freddy.sh` (pull, build and install the firmware over WiFi), `freddy-sound.py` (stream, upload and play sound), `freddy-spotify.sh` (Freddy as a Spotify Connect speaker), `voice/make_espeak_bundle.py` (the English eSpeak-NG bundle built into the firmware), `elbow_frame.py` (build and check frames), schematic generators, `kicad/` (generates the controller's KiCad project and enclosure from `design.py`) |
+| [firmware/](firmware/) | `freddy` (the firmware Freddy runs), `freddy_pcb_test` (board bring-up), and the Phase 1 and bench sketches (loggers, sniffer, elbow and head tests) |
+| [tools/](tools/) | `deploy-freddy.sh` (pull, build and install over WiFi), `freddy-sound.py` (stream, upload and play sound), `freddy-spotify.sh` (Spotify Connect; blocked by Spotify for newer accounts), `voice/make_espeak_bundle.py` (the eSpeak-NG bundle built into the firmware), `elbow_frame.py` (build and check elbow frames), schematic generators, `kicad/` (generates the controller's KiCad project and enclosure from `design.py`) |
 | [captures/](captures/) | Raw logs from the stock board, used for the analysis |
 
-## Quick start: move an elbow
+## Bench tools: move an elbow without the board
 
-1. Build the elbow replay rig ([docs/phase1-harness.md](docs/phase1-harness.md#elbow-replay-rig)), with the stock board disconnected.
+From Phase 1, with the stock board disconnected:
+
+1. Build the elbow replay rig ([docs/phase1-harness.md](docs/phase1-harness.md#elbow-replay-rig)).
 2. Flash [`firmware/freddy_elbow_controller`](firmware/freddy_elbow_controller/) to an ESP32-S3.
-3. `picocom -b 115200 /dev/ttyACM0`, press `h` to home, then use the arrow keys to jog.
+3. Run `picocom -b 115200 /dev/ttyACM0`, press `h` to home, then jog with the arrow keys.
 
 Or build any frame by hand:
 
@@ -71,6 +104,8 @@ python3 tools/elbow_frame.py build -400 1500
 
 ## Safety notes
 
-- Every ESP32 input goes through a 47k/22k divider (7.6V becomes 2.4V) or a 1kΩ series resistor. Nothing on the harness is wired straight to a GPIO.
-- **Always tie the ESP32's ground to Freddy's ground.** A missing ground caused most of the confusing readings during Phase 1.
-- Elbow commands are clamped to the measured ranges (settings, defaulting to right −700..290 and left −690..−120).
+- Nothing on Freddy's harness is wired straight to a GPIO. Inputs go through a divider (7.6 V becomes 2.4 V) or a 1 kΩ series resistor.
+- **Always tie the ESP32's ground to Freddy's ground.** A missing ground caused most of the confusing readings in Phase 1.
+- **Check the colors before plugging in anything that fits more than one way,** above all the head's 2-wire cables. Swapping two of those is what made the stock box smoke.
+- The firmware clamps the elbows to their limits (right −700…290 and left −690…−120 by default, adjustable in Settings). It stops a shoulder on its switches, on contact, or at a 2.5 A trip, stops everything if the motor rail sags, and has a STOP button that always wins.
+- Unplug the motor supply for USB uploads until the right shoulder's boot pull-up is fitted.
