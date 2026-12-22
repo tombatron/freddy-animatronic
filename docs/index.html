@@ -190,7 +190,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
     <h3>The smoke</h3>
     <p>The box is insanely big (Freddy stands about 6&prime;6&Prime;), so my wife helped me get it inside while my son was beside himself. We hooked him up, turned him on, and the control box started smoking.</p>
     <p>I unplugged it immediately. Support said it sounded like a defective control box and they'd send a new one when they had stock, or I could return it to the store. There was no way I was doing that.</p>
-    <p>So the next day I took Freddy completely apart and went over everything with a multimeter looking for a short. Nothing. I carefully reconnected it all, cautiously turned it on, and everything was fine. I had mixed up two JST connectors the first time, without paying attention to the wire colors. (Remember that one. It comes back.)</p>
+    <p>So the next day I took Freddy completely apart and went over everything with a multimeter looking for a short. Nothing. I carefully reconnected it all, cautiously turned it on, and everything was fine.</p>
+    <p>It turned out I'd mixed up two connectors. In my defense, almost every cable on Freddy can only go one way: each arm has three cables, one 2-wire, one 3-wire and one 4-wire, and you'd have to try really hard to get those wrong. But the head? Every cable is 2-wire. I wasn't paying attention to the colors.</p>
 
     <h3>Halloween</h3>
     <p>Freddy isn't meant to live outdoors (the fur wouldn't survive), so he lived in our dining room until Halloween. Yes, really. On the night, we put him on the porch with a candy bowl in front of him, switched on motion sensing, and took the kids trick-or-treating.</p>
@@ -234,7 +235,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
   <p class="lede">"Use AI" makes it sound like magic. It wasn't. It was a long conversation with Claude, a multimeter, and a lot of "what does it read now?"</p>
   <div class="who">
     <div class="card"><h3>What Claude did</h3><p>Worked out what each wire was from my voltage logs and logic-analyzer captures, cracked the elbow servos' checksum, designed the controller board (as code), wrote the firmware and the web pages, and walked me through every measurement and every fix, one step at a time.</p></div>
-    <div class="card"><h3>What I did</h3><p>All the hands-on work: taking Freddy apart, probing, soldering (badly, then less badly), reporting back exactly what the meter said, and deciding what Freddy should be able to do. Also finding out, the hard way, that wire colors lie.</p></div>
+    <div class="card"><h3>What I did</h3><p>All the hands-on work: taking Freddy apart, probing, soldering (badly, then less badly), reporting back exactly what the meter said, and deciding what Freddy should be able to do. Also learning, more than once, to check the wire colors before plugging anything in.</p></div>
   </div>
   <p class="cap" style="margin-top:14px">The most useful habit: never guess. Measure, report the number, and let the next step depend on it. Every fault on the board was found that way.</p>
 </section>
@@ -379,9 +380,9 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
   <div class="kicker">Hard-won</div>
   <h2>Habits that saved the day</h2>
   <div class="cards">
-    <div class="card"><h3>Measure before connecting</h3><p>Meter every line before anything else touches it, and never connect a wire straight to a GPIO.</p></div>
+    <div class="card"><h3>Measure before connecting</h3><p>Meter every line before anything else touches it, and never connect a wire straight to a GPIO. Where plugs fit more than one way (all of Freddy's head cables), check the colors first. See: the smoking control box.</p></div>
     <div class="card"><h3>Common ground first</h3><p>Wildly swinging readings on every channel almost always mean the ESP32 and Freddy don't share a ground.</p></div>
-    <div class="card"><h3>Colors lie</h3><p>Two cables can use different colors for the same pins. Verify by measuring, every time. (See: the smoking control box. And the left elbow.)</p></div>
+    <div class="card"><h3>Colors lie</h3><p>Two cables can use different colors for the same pins. Verify by measuring, every time. (See: the left elbow.)</p></div>
     <div class="card"><h3>Check the chip's orientation</h3><p>An ESP32 that gets hot on 3.3&nbsp;V alone was a driver chip plugged in backwards.</p></div>
   </div>
   <p class="cap">More in <a href="https://github.com/tombatron/freddy-animatronic/blob/main/docs/troubleshooting.md">troubleshooting</a>.</p>
