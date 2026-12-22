@@ -212,12 +212,12 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
 <section id="now">
   <div class="kicker">Where it ended up</div>
   <h2>What Freddy does now</h2>
-  <p class="lede">The stock control box is gone. A custom board runs Freddy, and my son drives him from an iPad over WiFi. No app to install: Freddy serves his own web page.</p>
+  <p class="lede">The stock control box is gone. A custom board runs Freddy, and my son drives him from his laptop over WiFi (or his iPad, for everything but the voices). No app to install: Freddy serves his own web page.</p>
   <div class="cards">
     <div class="card"><div class="tag">live control</div><h3>Every part, by hand</h3><p>Raise and lower each arm, swing the elbows, point the eyes, set the eye lights, with a big red STOP that always wins.</p></div>
     <div class="card"><div class="tag">show builder</div><h3>Make your own shows</h3><p>A timeline with a lane for each part. Tap to add a move, drag to time it, press play. Start from the middle to fine-tune one bit.</p></div>
-    <div class="card"><div class="tag">sound</div><h3>Any sound, from Freddy</h3><p>Pick any audio file on the iPad; it's converted in the browser and stored on Freddy, optionally through a creepy or demonic filter.</p></div>
-    <div class="card"><div class="tag">voice</div><h3>Type it, he says it</h3><p>Natural neural voices (Piper) generated right on the iPad, then pitched down, distorted or roboticized. Show lines are spoken on cue.</p></div>
+    <div class="card"><div class="tag">sound</div><h3>Any sound, from Freddy</h3><p>Pick any audio file; it's converted in the browser and stored on Freddy, optionally through a creepy or demonic filter.</p></div>
+    <div class="card"><div class="tag">voice</div><h3>Type it, he says it</h3><p>Natural neural voices (Piper) generated right in the browser, then pitched down, distorted or roboticized. Show lines are spoken on cue. (It's too much for his iPad, so the laptop does the talking.)</p></div>
     <div class="card"><div class="tag">smarts</div><h3>Knows where his arms are</h3><p>Limit switches and current sensing stop the shoulders at the ends; a magnetic sensor tells the eyes where they're pointing.</p></div>
     <div class="card"><div class="tag">upkeep</div><h3>Updates over WiFi</h3><p>One command pulls the latest code, builds it and installs it on Freddy without unplugging anything.</p></div>
   </div>
@@ -240,7 +240,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
     <div class="card"><h3>What I did</h3><p>All the hands-on work (taking Freddy apart, probing, soldering badly and then less badly, reporting exactly what the meter said), plus the steering:</p>
       <ul class="mine">
         <li>Captured the elbow frames with a logic analyzer and ran my own CRC search first. Nothing fit, and I asked whether there was a checksum at all, which led to the tests that cracked it.</li>
-        <li>Picked the ESP32-S3 and the goal: a drop-in replacement that never cuts Freddy's harness, driven from my son's iPad.</li>
+        <li>Picked the ESP32-S3 and the goal: a drop-in replacement that never cuts Freddy's harness, driven from a web page my son can use.</li>
         <li>Threw out a step-by-step eye calibration wizard as janky in favor of one automatic sweep and five positions, and called radar tracking pointless without a new eye mechanism.</li>
         <li>Heard that the "shoulder sensor" was really two switches, and chose to bodge rev A to read them.</li>
         <li>Found the left elbow's real limit, the stray strand shorting a connector, and the one bad driver joint (by testing it on a bare board).</li>
@@ -403,7 +403,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
   <h2>Where Freddy goes from here</h2>
   <div class="cards">
     <div class="card"><h3>Motion and triggers</h3><p>Wire up the PIR so shows start when someone walks up, like the stock box did, plus armed, manual and asleep modes.</p></div>
-    <div class="card"><h3>Talk as Freddy</h3><p>A live voice changer: speak into the iPad, Freddy says it. It's built, but browsers only allow the microphone on HTTPS, so it waits for a small home server.</p></div>
+    <div class="card"><h3>Talk as Freddy</h3><p>A live voice changer: speak into the laptop, Freddy says it. It's built, but browsers only allow the microphone on HTTPS, so it waits for a small home server.</p></div>
     <div class="card"><h3>The stock show, exactly</h3><p>Capture the original routine from the spare control box with a second microcontroller, then replay it note for note.</p></div>
     <div class="card"><h3>Freddy 2.1</h3><p>Servo-driven eyes for real aiming, and a 24&nbsp;GHz radar (HLK-LD2450) so he can track people across a room.</p></div>
   </div>
