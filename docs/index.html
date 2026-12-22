@@ -121,6 +121,8 @@ pre { background: var(--code); border: 1px solid var(--line); border-radius: 12p
 .story blockquote { margin: 18px 0; padding: 4px 0 4px 18px; border-left: 4px solid var(--accent); font-size: 19px; }
 .story blockquote p { margin: 4px 0; }
 .big { font-size: clamp(26px, 4vw, 36px); font-weight: 700; color: var(--accent); margin: 30px 0 0; letter-spacing: -.02em; }
+.mine { margin: 10px 0 0; padding-left: 18px; color: var(--mute); font-size: 15.5px; }
+.mine li { margin: 6px 0; }
 .who { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 860px) { .who { grid-template-columns: 1fr; } }
 
@@ -232,10 +234,18 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
 <section id="ai">
   <div class="kicker">How it actually got built</div>
   <h2>A software engineer, a soldering iron and Claude</h2>
-  <p class="lede">"Use AI" makes it sound like magic. It wasn't. It was a long conversation with Claude, a multimeter, and a lot of "what does it read now?"</p>
+  <p class="lede">"Use AI" makes it sound like magic. It wasn't. It was a long conversation with Claude, a multimeter, and a lot of "what does it read now?" Without it, this would have taken me well over a year. Claude did most of the typing; the menu was mine.</p>
   <div class="who">
     <div class="card"><h3>What Claude did</h3><p>Worked out what each wire was from my voltage logs and logic-analyzer captures, cracked the elbow servos' checksum, designed the controller board (as code), wrote the firmware and the web pages, and walked me through every measurement and every fix, one step at a time.</p></div>
-    <div class="card"><h3>What I did</h3><p>All the hands-on work: taking Freddy apart, probing, soldering (badly, then less badly), reporting back exactly what the meter said, and deciding what Freddy should be able to do. Also learning, more than once, to check the wire colors before plugging anything in.</p></div>
+    <div class="card"><h3>What I did</h3><p>All the hands-on work (taking Freddy apart, probing, soldering badly and then less badly, reporting exactly what the meter said), plus the steering:</p>
+      <ul class="mine">
+        <li>Captured the elbow frames with a logic analyzer and ran my own CRC search first. Nothing fit, and I asked whether there was a checksum at all, which led to the tests that cracked it.</li>
+        <li>Picked the ESP32-S3 and the goal: a drop-in replacement that never cuts Freddy's harness, driven from my son's iPad.</li>
+        <li>Threw out a step-by-step eye calibration wizard as janky in favor of one automatic sweep and five positions, and called radar tracking pointless without a new eye mechanism.</li>
+        <li>Heard that the "shoulder sensor" was really two switches, and chose to bodge rev A to read them.</li>
+        <li>Found the left elbow's real limit, the stray strand shorting a connector, and the one bad driver joint (by testing it on a bare board).</li>
+        <li>Made missing HTTPS a feature flag: no secure page, no voice changer button, instead of a broken one.</li>
+      </ul></div>
   </div>
   <p class="cap" style="margin-top:14px">The most useful habit: never guess. Measure, report the number, and let the next step depend on it. Every fault on the board was found that way.</p>
 </section>
