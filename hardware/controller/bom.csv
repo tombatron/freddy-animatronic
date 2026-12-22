@@ -31,7 +31,7 @@ R1,1,47k,,Resistor_SMD:R_0805_2012Metric,JLC assembly (SMD)
 R2,1,22k,,Resistor_SMD:R_0805_2012Metric,JLC assembly (SMD)
 R3,1,220,,Resistor_SMD:R_1206_3216Metric,JLC assembly (SMD)
 R4 R5 R6 R7 R8 R9 R10 R11 R12 R22 R23,11,1k,,Resistor_SMD:R_0805_2012Metric,JLC assembly (SMD)
-R13 R14 R15 R16 R19 R20 R26 R27 R28,9,10k,,Resistor_SMD:R_0805_2012Metric,JLC assembly (SMD)
+R13 R14 R15 R16 R19 R20 R26 R27 R28 R29 R30 R31 R32,13,10k,,Resistor_SMD:R_0805_2012Metric,JLC assembly (SMD)
 R17 R18,2,4.7k,,Resistor_SMD:R_0805_2012Metric,JLC assembly (SMD)
 R21,1,100k,,Resistor_SMD:R_0805_2012Metric,JLC assembly (SMD)
 R24 R25,2,DNP,,Resistor_SMD:R_0805_2012Metric,DNP

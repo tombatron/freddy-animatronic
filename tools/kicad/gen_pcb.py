@@ -280,7 +280,7 @@ def silk(board):
     text(board, "7.2V IN", 6.0, 86.0, 1.0, rot=90, bold=True)
     text(board, "5A MINI FUSE", 23.2, 92.0, 0.9, rot=90, bold=True)
     text(board, "TRIG", 69.6, 84.4, 0.9, bold=True)
-    for lbl, x, y in [("U5", 22.0, 23.29), ("U4", 24.85, 47.35), ("U3", 75.15, 64.89),
+    for lbl, x, y in [("U5", 22.0, 23.29), ("U4", 22.0, 39.95), ("U3", 75.15, 72.3),   # clear of the pull-ups under the drivers
                       ("U6 AMP", 76.0, 24.4), ("U2 5V AUDIO", 74.0, 44.6), ("U1 5V LOGIC", 27.0, 59.4)]:
         text(board, lbl, x, y, 0.9, bold=True)
     for i, lbl in enumerate(["VMOT", "5V", "3V3", "GND"]):

@@ -2,7 +2,7 @@
 
 A carrier board that replaces the stock SD03-122. The ESP32-S3 and the power and driver parts are off-the-shelf modules on headers, so rev A is easy to hand-solder, debug and rework. A later revision can put the parts directly on the board once the design has proven itself.
 
-**Status:** **Rev A is ordered** (JLCPCB with assembly, Nov 2026). Its fab files are frozen in [`hardware/controller/revA/`](../hardware/controller/revA/) and its full design is commit `fc6a893` (`git tag controller-revA fc6a893` to mark it locally). Rev A was brought up in Dec 2026 and works, with the faults listed in [rev A bring-up results](#rev-a-bring-up-results-board-1-dec-2026). **Rev B** is in the main files and folds in everything rev A taught: the TB6612 footprint fixed for the chip-up clone, every module pin name on the silkscreen, both shoulder limit switches readable (cable 3 turned out to be two dry contacts), and each arm's elbow wire colors printed by its pads. Rev B hasn't been built; it's here for anyone who wants to.
+**Status:** **Rev A was built** by PCBWay with assembly (Nov 2026), from the JLCPCB-format files below. Its fab files are frozen in [`hardware/controller/revA/`](../hardware/controller/revA/) and its full design is commit `fc6a893` (`git tag controller-revA fc6a893` to mark it locally). Rev A was brought up in Dec 2026 and runs Freddy's [firmware](firmware-plan.md), with the faults and bodges listed in [rev A bring-up results](#rev-a-bring-up-results-board-1-dec-2026). **Rev B** is in the main files and folds in everything rev A taught (see [what changed in rev B](#what-changed-in-rev-b)). Rev B hasn't been built; it's here for anyone who wants to.
 
 The KiCad project has the schematic, a 100×100 mm two-layer layout (fully routed, DRC clean), fab files for JLCPCB and a 3D-printable enclosure. Everything is generated from one file, [`tools/kicad/design.py`](../tools/kicad/design.py) (parts, nets, placement), so a change there flows into the schematic, the board and the enclosure. See [KiCad project](#kicad-project) below for how to open, regenerate and order it.
 
@@ -158,9 +158,24 @@ Working: power input and protection, both regulators, ESP32, I2C + AS5600, TB661
 - **Stray strand across J7 pads 2-3** put 7.2V on the elbow signal line. Tin and trim pigtail wires; check neighbouring pads after each pigtail ([pre-solder test](revA-board-pretest.md), section 7).
 - **Shoulder switches (J5, J8) can't be read on rev A.** Cable 3 is two mechanical switches, not a powered sensor: home = yellow–white (closed with the arm down), top = red–black (closed fully up). Rev A powers red through 220Ω and leaves white unconnected, so the home switch has no source and the top switch just shorts pad 1 to GND (harmless, ~15 mA). Rev A runs the shoulders without them: timed moves, current sense for stalls. **Rev A bodge (done on the build):** per arm, a jumper from pad 1 (red) to pad 4 (white) makes yellow read HIGH at home (GPIO5/6, internal pull-down); a wire with a 1 kΩ resistor from pad 1 to GPIO43 (right, the ESP32's TX pin) or GPIO3 (left) reads LOW at the top. Firmware 1.3.0+: set *Shoulder switches* to 1.
 
-- **Right shoulder drives down during boot and USB flashing (open, not fixed yet).** Likely GPIO39 (right IN2) has a pull-up at reset while GPIO38 (IN1) doesn't, so the DRV8874 sees "lower" until the firmware starts: a second during an OTA reboot, the whole upload in USB download mode (stalled against the bottom, ~3.5 A). To confirm: in download mode, GPIO39 ≈ 3.3 V and GPIO38 ≈ 0 V. Proposed fix: 10k from GPIO38 to 3V3, so a booting ESP32 leaves the right driver in brake; optionally 10k pull-ups on GPIO13/14 so the left brakes too. **Rev B should get these pull-ups.** Workaround: unplug the motor supply for USB uploads.
+- **Right shoulder drives down during boot and USB flashing (open on rev A; fixed in rev B).** Likely GPIO39 (right IN2) has a pull-up at reset while GPIO38 (IN1) doesn't, so the DRV8874 sees "lower" until the firmware starts: a second during an OTA reboot, the whole upload in USB download mode (stalled against the bottom, ~3.5 A). To confirm: in download mode, GPIO39 ≈ 3.3 V and GPIO38 ≈ 0 V. Fix on rev A: 10k from GPIO38 to 3V3, so a booting ESP32 leaves the right driver in brake; optionally 10k pull-ups on GPIO13/14 so the left brakes too. Rev B has all four (R29-R32). Workaround: unplug the motor supply for USB uploads, or update over WiFi.
+- **The home switch closes above the bottom.** It rides a cam and stays closed for the lower part of the travel, so it can't mean "at the bottom". The firmware lowers at normal power until it closes, then finishes gently to contact. The top switch is the real top. (Firmware, not hardware: both revisions behave the same.)
 
-Folded into rev B: the per-arm elbow colors on the J4/J7 silkscreen, and the shoulder switches rewired (white and black to GND; yellow and red each to a GPIO through 1k with a 10k pull-up; R22/R23 become the top-switch series resistors).
+### What changed in rev B
+
+Everything rev A taught, in one place:
+
+| Rev A lesson | Rev B |
+| --- | --- |
+| The TB6612 clone mounts chip-up, but rev A's footprint was mirrored | Footprint fixed; "CHIP UP" printed on the dual-row modules |
+| Only pin 1 squares on the silkscreen made modules easy to misplace | Every module pin named next to its pad |
+| The left elbow's colors are swapped (black is the signal) | Each arm's elbow wire colors printed by J4/J7 |
+| Cable 3 is two dry contacts, which rev A can't read without a bodge | White and black to GND; yellow (home) and red (top) each to a GPIO through 1k, with 10k pull-ups. GPIO5/6 home, GPIO43/3 top. Firmware: *Shoulder switches* = 2 |
+| The right shoulder drives into its stop while the ESP32 boots or flashes | 10k pull-ups on all four shoulder driver inputs (R29-R32), so both shoulders brake until the firmware takes over |
+
+Not changed, but worth knowing:
+- GPIO43 (right top switch) is the ESP32's UART0 TX. The boot ROM prints there briefly, harmless through the 1k, and the firmware refuses to build unless *USB CDC On Boot* is enabled, so the serial console never uses it.
+- The amp's gain jumper (JP1) ships open at 9 dB. Close it to GND for 12 dB if Freddy is too quiet.
 
 ## Open questions
 

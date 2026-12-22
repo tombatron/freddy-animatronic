@@ -9574,6 +9574,272 @@
 		)
 	)
 	(symbol
+		(lib_id "Device:R")
+		(at 182.88 91.44 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "02771e35-c71e-5dfa-96f9-6deeaf53a275")
+		(property "Reference" "R29"
+			(at 184.15 86.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "10k"
+			(at 184.15 88.9 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 182.88 91.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 182.88 91.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 182.88 91.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "2b1c9629-c91b-52f8-847c-a78fdedd99af")
+		)
+		(pin "2"
+			(uuid "870fe1d3-0682-54ab-8526-ee525d17c2b9")
+		)
+		(instances
+			(project "freddy-controller"
+				(path "/f6e12965-6160-59f2-9259-f9d8857941a3"
+					(reference "R29")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 182.88 87.63)
+			(xy 182.88 85.09)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d5d933a3-96d3-5f0e-91f5-1e1c2059796a")
+	)
+	(global_label "SH_R_IN1"
+		(shape passive)
+		(at 182.88 85.09 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "60b3dbe8-e3d3-5f95-b018-0f99a4d02700")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 85.09 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 182.88 95.25)
+			(xy 182.88 97.79)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "faba2ecf-1d5a-5034-974a-a3ed2eb23369")
+	)
+	(global_label "+3V3"
+		(shape passive)
+		(at 182.88 97.79 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "6ff51d20-235f-559c-9c48-400754c5a48c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 97.79 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 203.2 91.44 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "9af83112-2390-512c-b67f-98d814ef0b53")
+		(property "Reference" "R30"
+			(at 204.47 86.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "10k"
+			(at 204.47 88.9 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 203.2 91.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 203.2 91.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 203.2 91.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "e275b008-3030-5921-b64c-9daa4cb5e46a")
+		)
+		(pin "2"
+			(uuid "f5ea50d2-46a9-50f5-9612-c1dd1a3823e2")
+		)
+		(instances
+			(project "freddy-controller"
+				(path "/f6e12965-6160-59f2-9259-f9d8857941a3"
+					(reference "R30")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 203.2 87.63)
+			(xy 203.2 85.09)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7f9d5c68-9d05-5d2c-b1ba-7ddca699f8cc")
+	)
+	(global_label "SH_R_IN2"
+		(shape passive)
+		(at 203.2 85.09 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "2479f002-b08f-52ae-b9ae-47d3c43fca99")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 203.2 85.09 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 203.2 95.25)
+			(xy 203.2 97.79)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "469b1b66-6084-5fcb-910c-a556abeb536e")
+	)
+	(global_label "+3V3"
+		(shape passive)
+		(at 203.2 97.79 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "f0a090e6-7104-5fd7-9b2b-203c8b91c40b")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 203.2 97.79 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
 		(lib_id "Freddy:Pololu_DRV8874")
 		(at 162.56 116.84 0)
 		(unit 1)
@@ -10764,6 +11030,272 @@
 		(uuid "0e2f92f5-ba66-5812-9be6-2ca7a8e68001")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 162.56 166.37 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 182.88 160.02 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "3e9b7346-0eab-5d58-b23a-ca9339606a2a")
+		(property "Reference" "R31"
+			(at 184.15 154.94 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "10k"
+			(at 184.15 157.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 182.88 160.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 182.88 160.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 182.88 160.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "e1cd5c90-e389-5da6-af06-331bf37cda25")
+		)
+		(pin "2"
+			(uuid "eeeff80c-0641-525d-b273-950dcb57ac80")
+		)
+		(instances
+			(project "freddy-controller"
+				(path "/f6e12965-6160-59f2-9259-f9d8857941a3"
+					(reference "R31")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 182.88 156.21)
+			(xy 182.88 153.67)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "273bb101-8343-51bb-aa9a-8d6e7d46c466")
+	)
+	(global_label "SH_L_IN1"
+		(shape passive)
+		(at 182.88 153.67 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "9501bc01-dada-59e2-9691-c4bd8f5c6ae6")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 153.67 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 182.88 163.83)
+			(xy 182.88 166.37)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "185e41f4-e3a2-5348-8bee-6fc6e9ad36ca")
+	)
+	(global_label "+3V3"
+		(shape passive)
+		(at 182.88 166.37 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "3d34a51b-f826-5734-a8c3-3c8a8dce899e")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 182.88 166.37 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 203.2 160.02 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "dfd02d9b-6e3e-5fa9-80fc-a8bc053dd429")
+		(property "Reference" "R32"
+			(at 204.47 154.94 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "10k"
+			(at 204.47 157.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 203.2 160.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 203.2 160.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 203.2 160.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "efce206d-99db-519c-8be9-daa0846ef596")
+		)
+		(pin "2"
+			(uuid "21e7fcd2-4d9b-5b6e-9a07-02b95ac92c30")
+		)
+		(instances
+			(project "freddy-controller"
+				(path "/f6e12965-6160-59f2-9259-f9d8857941a3"
+					(reference "R32")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 203.2 156.21)
+			(xy 203.2 153.67)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ed6b1f44-1eba-5edd-b517-7ec054455ba6")
+	)
+	(global_label "SH_L_IN2"
+		(shape passive)
+		(at 203.2 153.67 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "a0445d23-6965-52b3-82e1-a60cf972ea7a")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 203.2 153.67 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 203.2 163.83)
+			(xy 203.2 166.37)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a512675c-7163-5467-855b-be326ee561e9")
+	)
+	(global_label "+3V3"
+		(shape passive)
+		(at 203.2 166.37 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "da88dcd1-30c5-5fe9-9207-0fe3222b95e0")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 203.2 166.37 0)
 			(effects
 				(font
 					(size 1.27 1.27)

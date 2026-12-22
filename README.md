@@ -9,7 +9,7 @@ Built with a lot of help from Claude. Not affiliated with Spirit Halloween or th
 ## Status (December 2026)
 
 - **Phase 1, listen and decode:** complete. Every cable is mapped, and the elbow servos' serial protocol and checksum are cracked.
-- **Phase 2, a drop-in controller board:** [rev A](docs/phase2-pcb.md) is built (by PCBWay), brought up ([checklist](docs/revA-bringup.md)) and running Freddy. Rev B folds in everything rev A taught, including readable shoulder limit switches. It's designed and ready to order, but not built.
+- **Phase 2, a drop-in controller board:** [rev A](docs/phase2-pcb.md) is built (by PCBWay), brought up ([checklist](docs/revA-bringup.md)) and running Freddy. Rev B folds in everything rev A taught: readable shoulder switches, pull-ups that keep the shoulders braked while booting, fixed and fully labeled footprints ([what changed](docs/phase2-pcb.md#what-changed-in-rev-b)). It's designed, routed and DRC clean, ready to order, but not built.
 - **Firmware:** [`firmware/freddy`](firmware/freddy/), version 1.10.0. From the [firmware plan](docs/firmware-plan.md):
 
 | Milestone | What | Status |
@@ -22,7 +22,7 @@ Built with a lot of help from Claude. Not affiliated with Spirit Halloween or th
 | 4 | Voice: type-to-speak (Piper neural voices, eSpeak fallback) with creepy/demon/robot effects | Done. The live voice changer is built, but needs HTTPS (a home server), so it stays hidden |
 | 5 | Show builder: a timeline on the page | Done |
 
-**Known issues:** the Piper voices are too heavy for an iPad (a laptop works; the iPad does everything else). The right shoulder strains during boot and USB flashing until a pull-up is added (see [phase2-pcb.md](docs/phase2-pcb.md)); updating over WiFi avoids most of it.
+**Known issues:** the Piper voices are too heavy for an iPad (a laptop works; the iPad does everything else). On rev A, the right shoulder strains during boot and USB flashing until a pull-up is added (rev B has them; see [phase2-pcb.md](docs/phase2-pcb.md#what-changed-in-rev-b)); updating over WiFi avoids most of it.
 
 | Part | What it is | Status |
 | --- | --- | --- |
@@ -108,4 +108,4 @@ python3 tools/elbow_frame.py build -400 1500
 - **Always tie the ESP32's ground to Freddy's ground.** A missing ground caused most of the confusing readings in Phase 1.
 - **Check the colors before plugging in anything that fits more than one way,** above all the head's 2-wire cables. Swapping two of those is what made the stock box smoke.
 - The firmware clamps the elbows to their limits (right −700…290 and left −690…−120 by default, adjustable in Settings). It stops a shoulder on its switches, on contact, or at a 2.5 A trip, stops everything if the motor rail sags, and has a STOP button that always wins.
-- Unplug the motor supply for USB uploads until the right shoulder's boot pull-up is fitted.
+- On rev A, unplug the motor supply for USB uploads until the right shoulder's boot pull-up is fitted.

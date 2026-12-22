@@ -246,6 +246,12 @@ C("C10", "100nF", "VMOT", "GND", 75.0, 70.0, 0)
 R("R20", "10k", "FAULT_L", "+3V3", 25.0, 54.0, 0)
 R("R24", "DNP", "VREF_L", "GND", 25.0, 51.0, 0, dnp=True)
 C("C9", "100nF", "VMOT", "GND", 25.0, 42.0, 0)
+# rev B: pull-ups on the drivers' inputs, so a booting or flashing ESP32 (pins floating, and GPIO39
+# pulled up at reset) leaves both shoulders braked instead of driving one into its stop (rev A lesson)
+R("R29", "10k", "SH_R_IN1", "+3V3", 75.0, 63.5, 0)
+R("R30", "10k", "SH_R_IN2", "+3V3", 75.0, 66.5, 0)
+R("R31", "10k", "SH_L_IN1", "+3V3", 25.0, 48.0, 0)
+R("R32", "10k", "SH_L_IN2", "+3V3", 25.0, 45.0, 0)
 
 # --- under the TB6612
 part("R3", "220", "Resistor_SMD:R_1206_3216Metric", "Device:R", two("EYE_LED_RAW", "EYE_LED_A"), 22.0, 27.5, 0)
