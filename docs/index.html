@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Freddy, Rewired</title>
-<meta name="description" content="Reverse-engineering a Spirit Halloween Freddy Fazbear animatronic and replacing its control board with an ESP32-S3 controller PCB.">
+<meta name="description" content="A summer reading challenge, a $500 Spirit Halloween Freddy Fazbear, and a software engineer who said it would be easy: reverse-engineering the animatronic and giving it a new brain, built with AI.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -38,7 +38,8 @@ img { max-width: 100%; height: auto; display: block; }
 .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
 nav.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-nav.top .wrap { display: flex; align-items: center; gap: 18px; height: 54px; overflow-x: auto; white-space: nowrap; }
+nav.top .wrap { display: flex; align-items: center; gap: 18px; height: 54px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+nav.top .wrap::-webkit-scrollbar { display: none; }
 nav.top .brand { font-weight: 700; color: var(--ink); text-decoration: none; margin-right: auto; }
 nav.top a.l { color: var(--mute); text-decoration: none; font-size: 15px; }
 nav.top a.l:hover { color: var(--ink); }
@@ -112,6 +113,17 @@ pre { background: var(--code); border: 1px solid var(--line); border-radius: 12p
 .checks li span { color: var(--mute); font-size: 15.5px; }
 .callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 14px 18px; border-radius: 0 12px 12px 0; margin: 22px 0; }
 
+/* story */
+.story { max-width: 720px; }
+.story p { margin: 0 0 16px; font-size: 18px; }
+.story h3 { margin: 34px 0 10px; font-size: 22px; }
+.story .beat { font-size: 21px; font-weight: 600; margin: 22px 0; }
+.story blockquote { margin: 18px 0; padding: 4px 0 4px 18px; border-left: 4px solid var(--accent); font-size: 19px; }
+.story blockquote p { margin: 4px 0; }
+.big { font-size: clamp(26px, 4vw, 36px); font-weight: 700; color: var(--accent); margin: 30px 0 0; letter-spacing: -.02em; }
+.who { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 860px) { .who { grid-template-columns: 1fr; } }
+
 footer { border-top: 1px solid var(--line); margin-top: 72px; padding: 32px 0 48px; color: var(--mute); font-size: 15px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
 
@@ -127,11 +139,12 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
 
 <nav class="top"><div class="wrap">
   <a class="brand" href="#top">Freddy, Rewired</a>
+  <a class="l" href="#story">The story</a>
+  <a class="l" href="#now">What he does now</a>
+  <a class="l" href="#ai">Built with AI</a>
   <a class="l" href="#inside">Inside</a>
   <a class="l" href="#elbow">Elbow protocol</a>
-  <a class="l" href="#head">The head</a>
   <a class="l" href="#board">The board</a>
-  <a class="l" href="#bringup">Bring-up</a>
   <a class="l" href="#build">Build one</a>
   <a class="l" href="https://github.com/tombatron/freddy-animatronic">GitHub</a>
 </div></nav>
@@ -139,18 +152,18 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
 <header class="hero" id="top">
   <div class="wrap grid">
     <div>
-      <div class="kicker">A Halloween reverse-engineering project</div>
+      <div class="kicker">A reading challenge that got out of hand</div>
       <h1>Freddy, <span>rewired.</span></h1>
-      <p>A Spirit Halloween Freddy Fazbear animatronic runs one fixed 30-second show. This project listened to every wire, cracked the elbow servos' serial protocol, and replaced the stock control box with a custom ESP32-S3 board, so Freddy can do whatever we tell him to.</p>
+      <p>My son read his chapter books and named his prize: a six-and-a-half-foot Spirit Halloween Freddy Fazbear. Out of the box he does one 30-second show. Then I told my son I thought I could make him do anything he wanted. This is how a software engineer who can barely solder gave Freddy a new brain, with a lot of help from AI.</p>
       <div class="chips">
-        <span class="chip ok">Phase 1: decoded</span>
-        <span class="chip ok">Rev A PCB: built &amp; working</span>
+        <span class="chip ok">Reverse-engineered</span>
+        <span class="chip ok">Custom board: built &amp; running</span>
+        <span class="chip ok">Shows, sound &amp; voices</span>
         <span class="chip">Rev B: ready to order</span>
-        <span class="chip">Next: show firmware</span>
       </div>
       <div class="btns">
-        <a class="btn primary" href="https://github.com/tombatron/freddy-animatronic">View the repository</a>
-        <a class="btn" href="#build">Build your own</a>
+        <a class="btn primary" href="#story">Read the story</a>
+        <a class="btn" href="https://github.com/tombatron/freddy-animatronic">View the repository</a>
       </div>
     </div>
     <div class="frame"><img src="site/pcb_3d.jpg" alt="3D render of the Freddy controller PCB with its socketed modules" width="1200" height="874"></div>
@@ -159,27 +172,80 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
 
 <main class="wrap">
 
-<section id="journey">
-  <div class="kicker">The journey</div>
-  <h2>From smoking control box to custom brain</h2>
-  <p class="lede">It started with a control box that smoked (a miswired head cable, as it turned out) and the question of what else this thing could do.</p>
-  <div class="timeline">
-    <div class="step"><span class="dot"></span><b>Listen</b><small>Tap every cable, log voltages, capture the stock show</small></div>
-    <div class="step"><span class="dot"></span><b>Decode</b><small>Elbow serial frames and checksum cracked</small></div>
-    <div class="step"><span class="dot"></span><b>Bench tests</b><small>Power under load, eye control, angle sensor</small></div>
-    <div class="step"><span class="dot"></span><b>PCB rev A</b><small>Designed in code, fabbed and assembled at JLCPCB</small></div>
-    <div class="step"><span class="dot"></span><b>Bring-up</b><small>Every subsystem driven from the new board</small></div>
-    <div class="step now"><span class="dot"></span><b>Show firmware</b><small>Custom reactions, sound, web control</small></div>
+<section id="story">
+  <div class="kicker">The story</div>
+  <h2>How a reading challenge became a robot</h2>
+  <div class="story">
+    <h3>The deal</h3>
+    <p>My wife and I challenged our son to a summer reading challenge. He's not a big reader, so the deal was: read several chapter books and you can name your prize.</p>
+    <p>He asked for an animatronic from Spirit Halloween. Without considering what I was agreeing to, I agreed. He wanted a Freddy Fazbear. "Whatever, that's fine."</p>
+    <p>I did not know this was the hottest ticket of the Halloween season. I also didn't know the retail price was $500.</p>
+    <p>My son finished the reading challenge. I'm a man of my word.</p>
+
+    <h3>The hunt</h3>
+    <p>Once Spirit Halloween opened for the season, the hunt began. Not every store near us was allotted a Freddy, and you couldn't buy one online unless you wanted to spend literally thousands of dollars. I must have visited every Spirit Halloween within 50 miles of my house, and I put my name on every sign-up sheet for the floor model at the end of the season.</p>
+    <p>Then a store manager nearby called: he had one in stock if I wanted it. I drove right over, half expecting to be sold one under the table. Nothing could be further from the truth. He was super friendly and rang me up like any other sale. He just asked me to pull around back so he didn't have to carry it through the store. Apparently they'd had to call the police several times over people making a scene trying to get one. He wanted it out of the building.</p>
+    <p class="beat">First challenge: done.</p>
+
+    <h3>The smoke</h3>
+    <p>The box is insanely big (Freddy stands about 6&prime;6&Prime;), so my wife helped me get it inside while my son was beside himself. We hooked him up, turned him on, and the control box started smoking.</p>
+    <p>I unplugged it immediately. Support said it sounded like a defective control box and they'd send a new one when they had stock, or I could return it to the store. There was no way I was doing that.</p>
+    <p>So the next day I took Freddy completely apart and went over everything with a multimeter looking for a short. Nothing. I carefully reconnected it all, cautiously turned it on, and everything was fine. I had mixed up two JST connectors the first time, without paying attention to the wire colors. (Remember that one. It comes back.)</p>
+
+    <h3>Halloween</h3>
+    <p>Freddy isn't meant to live outdoors (the fur wouldn't survive), so he lived in our dining room until Halloween. Yes, really. On the night, we put him on the porch with a candy bowl in front of him, switched on motion sensing, and took the kids trick-or-treating.</p>
+    <p>He was a huge hit. People lined up to take pictures with him.</p>
+
+    <h3>The question</h3>
+    <p>After all the fun, I asked my son:</p>
+    <blockquote><p>"Buddy, what if you could control this thing and make your own shows with it?"</p><p>"That would be really cool!"</p><p>"I think I can do this. You want me to try?"</p><p>"YES!"</p></blockquote>
+    <p>So of course I got to work the next day.</p>
+    <p>Full disclosure: I'm a software engineer. I know very little about hardware. The only electronics training I've ever had was an electronics class in my senior year of high school. I was, and still am, terrible at soldering.</p>
+    <p>So I did what anyone would do in this situation...</p>
+    <p class="big">I used AI.</p>
   </div>
 </section>
 
+<section id="now">
+  <div class="kicker">Where it ended up</div>
+  <h2>What Freddy does now</h2>
+  <p class="lede">The stock control box is gone. A custom board runs Freddy, and my son drives him from an iPad over WiFi. No app to install: Freddy serves his own web page.</p>
+  <div class="cards">
+    <div class="card"><div class="tag">live control</div><h3>Every part, by hand</h3><p>Raise and lower each arm, swing the elbows, point the eyes, set the eye lights, with a big red STOP that always wins.</p></div>
+    <div class="card"><div class="tag">show builder</div><h3>Make your own shows</h3><p>A timeline with a lane for each part. Tap to add a move, drag to time it, press play. Start from the middle to fine-tune one bit.</p></div>
+    <div class="card"><div class="tag">sound</div><h3>Any sound, from Freddy</h3><p>Pick any audio file on the iPad; it's converted in the browser and stored on Freddy, optionally through a creepy or demonic filter.</p></div>
+    <div class="card"><div class="tag">voice</div><h3>Type it, he says it</h3><p>Natural neural voices (Piper) generated right on the iPad, then pitched down, distorted or roboticized. Show lines are spoken on cue.</p></div>
+    <div class="card"><div class="tag">smarts</div><h3>Knows where his arms are</h3><p>Limit switches and current sensing stop the shoulders at the ends; a magnetic sensor tells the eyes where they're pointing.</p></div>
+    <div class="card"><div class="tag">upkeep</div><h3>Updates over WiFi</h3><p>One command pulls the latest code, builds it and installs it on Freddy without unplugging anything.</p></div>
+  </div>
+  <div class="timeline" style="margin-top:34px">
+    <div class="step"><span class="dot"></span><b>Listen</b><small>Tap every cable, log voltages, capture the stock show</small></div>
+    <div class="step"><span class="dot"></span><b>Decode</b><small>Elbow serial frames and checksum cracked</small></div>
+    <div class="step"><span class="dot"></span><b>Bench tests</b><small>Power under load, eye control, angle sensor</small></div>
+    <div class="step"><span class="dot"></span><b>The board</b><small>Designed in code, built by PCBWay</small></div>
+    <div class="step"><span class="dot"></span><b>Bring-up</b><small>Every part driven from the new board</small></div>
+    <div class="step"><span class="dot"></span><b>Firmware</b><small>Live control, shows, sound, voices, show builder</small></div>
+  </div>
+</section>
+
+<section id="ai">
+  <div class="kicker">How it actually got built</div>
+  <h2>A software engineer, a soldering iron and Claude</h2>
+  <p class="lede">"Use AI" makes it sound like magic. It wasn't. It was a long conversation with Claude, a multimeter, and a lot of "what does it read now?"</p>
+  <div class="who">
+    <div class="card"><h3>What Claude did</h3><p>Worked out what each wire was from my voltage logs and logic-analyzer captures, cracked the elbow servos' checksum, designed the controller board (as code), wrote the firmware and the web pages, and walked me through every measurement and every fix, one step at a time.</p></div>
+    <div class="card"><h3>What I did</h3><p>All the hands-on work: taking Freddy apart, probing, soldering (badly, then less badly), reporting back exactly what the meter said, and deciding what Freddy should be able to do. Also finding out, the hard way, that wire colors lie.</p></div>
+  </div>
+  <p class="cap" style="margin-top:14px">The most useful habit: never guess. Measure, report the number, and let the next step depend on it. Every fault on the board was found that way.</p>
+</section>
+
 <section id="inside">
-  <div class="kicker">Phase 1</div>
+  <div class="kicker">Under the fur</div>
   <h2>What's inside Freddy</h2>
   <p class="lede">The stock board (an SD03-122 with an FMD FT60E122 microcontroller) talks to the body over a handful of JST cables. Here's what each one turned out to be.</p>
   <div class="cards">
     <div class="card"><div class="tag">arms · cable 1</div><h3>Shoulders</h3><p>Plain reversing DC motors, about 2&nbsp;Ω. The stock lift deliberately puts only ~3&nbsp;V across the motor, which is why it sounds labored. The gearbox holds position with power off.</p></div>
-    <div class="card"><div class="tag">arms · cable 3</div><h3>Shoulder limit switches</h3><p>Two dry contacts per arm: <b>home</b> (yellow–white, closed with the arm down) and <b>top</b> (red–black, closed fully up). Found only during PCB bring-up.</p></div>
+    <div class="card"><div class="tag">arms · cable 3</div><h3>Shoulder limit switches</h3><p>Two dry contacts per arm: <b>home</b> (yellow–white, closes on a cam a little above the bottom) and <b>top</b> (red–black, closed fully up). Found only during PCB bring-up.</p></div>
     <div class="card"><div class="tag">arms · cable 2</div><h3>Elbows</h3><p>Smart serial servo modules on a one-way 9600-baud line, speaking a custom 9-byte frame. Decoded and driven directly from the ESP32.</p></div>
     <div class="card"><div class="tag">head · 3 cables</div><h3>Eyes</h3><p>A one-direction motor turns a cam disc that sweeps the eyes side to side (~4.4&nbsp;s per sweep), plus LEDs (~2.8&nbsp;V, ~20&nbsp;mA) and a home switch.</p></div>
     <div class="card"><div class="tag">inputs</div><h3>PIR &amp; trigger</h3><p>A 3-wire PIR whose output only reaches ~1.3&nbsp;V on motion (read with the ADC), and a 3.5&nbsp;mm trigger jack that's a simple contact closure.</p></div>
@@ -252,14 +318,14 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
     </div>
   </div>
   <h3 style="margin-top:32px">Designed in code</h3>
-  <p>The whole board comes from one Python file, <a href="https://github.com/tombatron/freddy-animatronic/blob/main/tools/kicad/design.py"><code>design.py</code></a>: parts, nets and placement. Scripts generate the KiCad schematic and board, Freerouting routes it, and the gerbers, BOM, renders, 3D-printable enclosure and the firmware's pin header all fall out of the same source, so the firmware and the board can't drift apart.</p>
+  <p>Claude designed the board, and it lives as code: one Python file, <a href="https://github.com/tombatron/freddy-animatronic/blob/main/tools/kicad/design.py"><code>design.py</code></a>: parts, nets and placement. Scripts generate the KiCad schematic and board, Freerouting routes it, and the gerbers, BOM, renders, 3D-printable enclosure and the firmware's pin header all fall out of the same source, so the firmware and the board can't drift apart.</p>
   <div class="split" style="margin-top:20px">
     <div class="tablewrap"><table>
       <tr><th></th><th>Rev A</th><th>Rev B</th></tr>
       <tr><td>Status</td><td>Built, working</td><td>Ready to order, unbuilt</td></tr>
       <tr><td>TB6612</td><td>Mounts chip-down (footprint mirrored)</td><td>Chip-up, fixed</td></tr>
       <tr><td>Silkscreen</td><td>Pin 1 marks</td><td>Every module pin named; per-arm wire colors</td></tr>
-      <tr><td>Shoulder switches</td><td>Can't be read</td><td>Home and top, both arms</td></tr>
+      <tr><td>Shoulder switches</td><td>Read with a bodge (a jumper, a wire and a resistor per arm)</td><td>Home and top, both arms</td></tr>
     </table></div>
     <div><div class="figure" style="background:var(--card)"><img src="site/enclosure_fit_open.png" alt="Render of the board in its 3D-printed enclosure" ></div><div class="cap">Generated enclosure. The board is clamped between the base standoffs and lid posts by four M3×20 screws.</div></div>
   </div>
@@ -268,12 +334,12 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
 <section id="bringup">
   <div class="kicker">Rev A bring-up</div>
   <h2>What bringing up the board taught us</h2>
-  <p class="lede">Rev A came back from JLCPCB with the SMD parts placed. Everything works now, and none of the faults were in the copper. They were all connections, which is exactly why the build docs now test every trace before soldering and every pigtail after.</p>
+  <p class="lede">Rev A came back from PCBWay with the SMD parts placed. Everything works now, and none of the faults were in the copper. They were all connections, which is exactly why the build docs now test every trace before soldering and every pigtail after.</p>
   <ul class="checks">
     <li data-i="1"><b>The left elbow's black wire is its signal, not ground.</b><span>Both elbows use the same pin positions, but the colors are swapped between arms. The tell: the signal line sat at ~1&nbsp;V because the unpowered elbow found "ground" through its own input.</span></li>
     <li data-i="2"><b>One socket joint looked perfect and wasn't.</b><span>The left driver's VIN pin beeped from pin to pad, but the pad never reached the motor rail. Re-making that one joint brought the shoulder to life.</span></li>
     <li data-i="3"><b>A single stray wire strand</b><span>bridged two pigtail pads and put 7.2&nbsp;V on an elbow's signal line. Tin and trim every wire, and check neighbouring pads after each pigtail.</span></li>
-    <li data-i="4"><b>The "shoulder sensor" was two switches.</b><span>The stock board grounded one side and pulled the other up. Rev A treated it as a powered sensor, so it can't read them; rev B wires them properly.</span></li>
+    <li data-i="4"><b>The "shoulder sensor" was two switches.</b><span>The stock board grounded one side and pulled the other up. Rev A treated it as a powered sensor, so it reads them through a small bodge; rev B wires them properly.</span></li>
     <li data-i="5"><b>A 75% duty pulse "tripped" at 2.7&nbsp;A.</b><span>Not a fault: that's a 2&nbsp;Ω motor starting. The stock board lifts at about 43%.</span></li>
   </ul>
 </section>
@@ -283,20 +349,22 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
   <h2>Build your own</h2>
   <p class="lede">Everything needed is in the repository. Rev B folds in all of rev A's lessons.</p>
   <ul class="checks">
-    <li data-i="1"><b>Order the board</b><span>Upload the <a href="https://github.com/tombatron/freddy-animatronic/raw/main/hardware/controller/fab/freddy-controller-revB-gerbers.zip">rev B gerbers</a>, <a href="https://github.com/tombatron/freddy-animatronic/blob/main/hardware/controller/fab/jlc_bom.csv">BOM</a> and <a href="https://github.com/tombatron/freddy-animatronic/blob/main/hardware/controller/fab/jlc_cpl.csv">CPL</a> to JLCPCB with assembly. The modules and through-hole parts are in the <a href="https://github.com/tombatron/freddy-animatronic/blob/main/hardware/controller/bom.csv">full BOM</a>.</span></li>
+    <li data-i="1"><b>Order the board</b><span>Send the <a href="https://github.com/tombatron/freddy-animatronic/raw/main/hardware/controller/fab/freddy-controller-revB-gerbers.zip">rev B gerbers</a>, <a href="https://github.com/tombatron/freddy-animatronic/blob/main/hardware/controller/fab/jlc_bom.csv">BOM</a> and <a href="https://github.com/tombatron/freddy-animatronic/blob/main/hardware/controller/fab/jlc_cpl.csv">placement file</a> to a fab with assembly (the files are in JLCPCB's format; rev A was made by PCBWay). The modules and through-hole parts are in the <a href="https://github.com/tombatron/freddy-animatronic/blob/main/hardware/controller/bom.csv">full BOM</a>.</span></li>
     <li data-i="2"><b>Test the bare board</b><span>Thirty minutes with a meter proves every trace before a joint is made: <a href="https://github.com/tombatron/freddy-animatronic/blob/main/docs/revA-board-pretest.md">pre-solder test</a>.</span></li>
     <li data-i="3"><b>Assemble one step at a time</b><span>Sockets and power first, then modules one at a time, then pigtails one at a time, testing as you go: <a href="https://github.com/tombatron/freddy-animatronic/blob/main/docs/revA-bringup.md">bring-up checklist</a>.</span></li>
     <li data-i="4"><b>Map every pigtail</b><span>Mate each pigtail with Freddy's plug and map the wires with a meter. Don't trust colors. See the <a href="https://github.com/tombatron/freddy-animatronic/blob/main/docs/hardware-map.md">hardware map</a>.</span></li>
     <li data-i="5"><b>Flash the test page</b><span><a href="https://github.com/tombatron/freddy-animatronic/tree/main/firmware/freddy_pcb_test"><code>freddy_pcb_test</code></a> drives every subsystem from a web page at <code>freddy.local</code>, one button at a time.</span></li>
+    <li data-i="6"><b>Install the real firmware</b><span><a href="https://github.com/tombatron/freddy-animatronic/tree/main/firmware/freddy"><code>freddy</code></a>, then calibrate the arms and eyes from its Settings tab. After that, <code>tools/deploy-freddy.sh</code> updates it over WiFi.</span></li>
   </ul>
 </section>
 
 <section id="firmware">
   <div class="kicker">Software</div>
   <h2>The sketches</h2>
-  <p class="lede">Arduino sketches for the ESP32-S3, from the first wire-tapping loggers to the board's test page.</p>
+  <p class="lede">Arduino sketches for the ESP32-S3, from the first wire-tapping loggers to the firmware Freddy runs today.</p>
   <div class="tablewrap"><table>
     <tr><th>Sketch</th><th>What it does</th></tr>
+    <tr><td><code>freddy</code></td><td><b>The firmware Freddy runs.</b> Live control, shows and the show builder, sound clips and streaming, type-to-speak voices, arm and eye calibration, safety limits, updates over WiFi. Everything goes through one WebSocket API, so a PC can drive him too.</td></tr>
     <tr><td><code>freddy_pcb_test</code></td><td>Brings up the controller PCB from a web page: live rail voltage, motor currents, switches, sensors; buttons for every output.</td></tr>
     <tr><td><code>freddy_head_web</code></td><td>Aims the eyes from the AS5600: one-sweep calibration and five go-to positions, with a live head diagram.</td></tr>
     <tr><td><code>freddy_web</code></td><td>The power test with a live dashboard over a WebSocket; the start of the final firmware.</td></tr>
@@ -304,7 +372,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
     <tr><td><code>freddy_sniffer</code></td><td>Decodes every frame the stock board sends an elbow.</td></tr>
     <tr><td><code>freddy_logger</code> · <code>freddy_head_monitor</code></td><td>Log the stock board's outputs as voltages, at 100–200&nbsp;Hz.</td></tr>
   </table></div>
-  <p class="cap">Full list in the <a href="https://github.com/tombatron/freddy-animatronic/blob/main/firmware/README.md">firmware README</a>.</p>
+  <p class="cap">Full list in the <a href="https://github.com/tombatron/freddy-animatronic/blob/main/firmware/README.md">firmware README</a>; the design is in the <a href="https://github.com/tombatron/freddy-animatronic/blob/main/docs/firmware-plan.md">firmware plan</a>. Tools: <code>deploy-freddy.sh</code> (pull, build, install over WiFi) and <code>freddy-sound.py</code> (stream or upload sound from a PC).</p>
 </section>
 
 <section id="lessons">
@@ -313,7 +381,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
   <div class="cards">
     <div class="card"><h3>Measure before connecting</h3><p>Meter every line before anything else touches it, and never connect a wire straight to a GPIO.</p></div>
     <div class="card"><h3>Common ground first</h3><p>Wildly swinging readings on every channel almost always mean the ESP32 and Freddy don't share a ground.</p></div>
-    <div class="card"><h3>Colors lie</h3><p>Two cables can use different colors for the same pins. Verify by measuring, every time.</p></div>
+    <div class="card"><h3>Colors lie</h3><p>Two cables can use different colors for the same pins. Verify by measuring, every time. (See: the smoking control box. And the left elbow.)</p></div>
     <div class="card"><h3>Check the chip's orientation</h3><p>An ESP32 that gets hot on 3.3&nbsp;V alone was a driver chip plugged in backwards.</p></div>
   </div>
   <p class="cap">More in <a href="https://github.com/tombatron/freddy-animatronic/blob/main/docs/troubleshooting.md">troubleshooting</a>.</p>
@@ -323,9 +391,10 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
   <div class="kicker">What's next</div>
   <h2>Where Freddy goes from here</h2>
   <div class="cards">
-    <div class="card"><h3>Show firmware</h3><p>The stock routine rebuilt on the PCB, then custom reactions, sound through the speaker, and a live web control page.</p></div>
+    <div class="card"><h3>Motion and triggers</h3><p>Wire up the PIR so shows start when someone walks up, like the stock box did, plus armed, manual and asleep modes.</p></div>
+    <div class="card"><h3>Talk as Freddy</h3><p>A live voice changer: speak into the iPad, Freddy says it. It's built, but browsers only allow the microphone on HTTPS, so it waits for a small home server.</p></div>
+    <div class="card"><h3>The stock show, exactly</h3><p>Capture the original routine from the spare control box with a second microcontroller, then replay it note for note.</p></div>
     <div class="card"><h3>Freddy 2.1</h3><p>Servo-driven eyes for real aiming, and a 24&nbsp;GHz radar (HLK-LD2450) so he can track people across a room.</p></div>
-    <div class="card"><h3>Smarter shoulders</h3><p>Current sense for stalls today; with rev B, real end-of-travel from both limit switches.</p></div>
   </div>
 </section>
 
