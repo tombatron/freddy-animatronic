@@ -38,6 +38,17 @@ The elbows, eyes and lights are one-way outputs: the box drives them the same wh
 
 The output is plain text: `A,…` rows every 10 ms with every channel's average (volts × 100) and the speaker's biggest swing, `E,…` lines for every elbow frame (side, position, move time, and whether the checksum matched), and `T,…` when the trigger was pressed.
 
+## Just the sound (the quick version)
+
+[`freddy_sound_capture`](../firmware/freddy_sound_capture/) records the stock box's speaker with the ESP32's ADC: 16 kHz, 40 s, straight to a file over USB. Parts: an ESP32-S3 and two 47k/22k dividers. No computer audio input is involved, so the "bridged amp" risk below doesn't apply.
+
+1. Leave the speaker connected to the box (it's the amp's load). Tap its two leads: lead A → 47k → GPIO1 with 22k from GPIO1 to GND, and lead B → 47k → GPIO2 with 22k from GPIO2 to GND. Then ESP32 GND → the box's ground (the power breakout's −). Don't connect either speaker lead straight to ground.
+2. Start logging: `stty -F /dev/ttyACM0 raw -echo && cat /dev/ttyACM0 > show.raw`
+3. In a second terminal, `printf r > /dev/ttyACM0` (or press BOOT), then press Freddy's trigger. It records 40 s and stops by itself; then Ctrl-C the `cat`.
+4. `python3 tools/sound_capture_to_wav.py show.raw stock-show.wav` removes the DC offset and rumble, trims the silence at both ends and normalizes. Then add `stock-show.wav` on Freddy's Sounds tab.
+
+The converter prints how loud the recording was. A very quiet one usually means a missing ground or a divider on the wrong pin. `late=` at the end counts samples taken late, and it should be 0.
+
 ## The sound
 
 The harness only records *when* the speaker is active, not the sound itself. For the audio, record the speaker separately on the computer. Be careful: the stock amp may drive the speaker "bridged", where neither lead is ground. If the computer's ground is tied to the box (through the ESP32's USB, for example), plugging a speaker lead straight into it can short one side of the amp. Keep the speaker connected, tap across it through a divider (about 10 kΩ in series, 1 kΩ across the input), use a line input if there is one, and put a ground-loop isolator in between. The converter lines the recording up with the harness's speaker envelope, so the two don't need to start together.

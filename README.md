@@ -85,7 +85,7 @@ The page has five tabs. **Control** has the arms, eyes, lights, sound, Say somet
 | [hardware/controller/](hardware/controller/) | KiCad project, fab files (in JLCPCB's format; rev A was made by PCBWay), renders, enclosure, BOM, net list |
 | [schematics/](schematics/) | Phase 1 SVG schematics (`tools/make_schematics.py`) and the controller schematic exported from KiCad |
 | [firmware/](firmware/) | `freddy` (the firmware Freddy runs), `freddy_pcb_test` (board bring-up), and the Phase 1 and bench sketches (loggers, sniffer, elbow and head tests) |
-| [tools/](tools/) | `deploy-freddy.sh` (pull, build and install over WiFi), `freddy-sound.py` (stream, upload and play sound), `freddy-spotify.sh` (Spotify Connect; blocked by Spotify for newer accounts), `voice/make_espeak_bundle.py` (the eSpeak-NG bundle built into the firmware), `elbow_frame.py` (build and check elbow frames), schematic generators, `kicad/` (generates the controller's KiCad project and enclosure from `design.py`) |
+| [tools/](tools/) | `deploy-freddy.sh` (pull, build and install over WiFi), `freddy-sound.py` (stream, upload and play sound), `sound_capture_to_wav.py` (the stock show's sound, recorded with `freddy_sound_capture`), `freddy-spotify.sh` (Spotify Connect; blocked by Spotify for newer accounts), `voice/make_espeak_bundle.py` (the eSpeak-NG bundle built into the firmware), `elbow_frame.py` (build and check elbow frames), schematic generators, `kicad/` (generates the controller's KiCad project and enclosure from `design.py`) |
 | [captures/](captures/) | Raw logs from the stock board, used for the analysis |
 
 ## Bench tools: move an elbow without the board
