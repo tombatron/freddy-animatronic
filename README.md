@@ -60,7 +60,7 @@ The board plugs into Freddy's own connectors through short pigtails, so nothing 
 3. **Calibrate.** Open `http://freddy.local` (it redirects to the IP). In Settings (PIN 1987 until you change it), calibrate the eyes and each arm, and adjust the elbow limits if needed.
 4. **Update over WiFi from then on:** `tools/deploy-freddy.sh` pulls, builds and installs. Or upload `freddy.ino.bin` from Settings.
 
-The page has five tabs. **Control** has the arms, eyes, lights, sound, Say something and the show picker. **Shows** has the show builder, **Sounds** your clips, **Status** the readings and log, and **Settings** the calibration and tuning. A PC can do everything the page does through the WebSocket API at `/api` (documented in [firmware-plan.md](docs/firmware-plan.md) and `firmware/freddy/api.h`). `tools/freddy-sound.py` streams and uploads sound from the command line.
+The page has five tabs. **Control** has the arms, eyes, lights, sound, Say something and the show picker. **Shows** has the show builder, **Sounds** your clips, **Status** the readings and log, and **Settings** the calibration and tuning. A PC can do everything the page does through the WebSocket API at `/api`: see the **[API reference](docs/api.md)**. `tools/freddy-sound.py` streams and uploads sound from the command line.
 
 ## Repository layout
 
@@ -79,6 +79,7 @@ The page has five tabs. **Control** has the arms, eyes, lights, sound, Say somet
 | [docs/phase2-pcb.md](docs/phase2-pcb.md) | The controller PCB (rev A built, rev B ready): KiCad project, GPIO map, connectors, bring-up results and bodges, ordering, enclosure |
 | [docs/revA-bringup.md](docs/revA-bringup.md) · [docs/revA-board-pretest.md](docs/revA-board-pretest.md) | Bring-up checklist, and a trace-by-trace test of a bare board before soldering |
 | [docs/firmware-plan.md](docs/firmware-plan.md) | The firmware: design, safety, show format, sound, voice, API, web page, milestones, and what was learned on the bench |
+| [docs/api.md](docs/api.md) | The API reference: WebSocket commands and state, live audio streaming, HTTP endpoints, and notes for building a conversational controller |
 | [docs/stock-show-capture.md](docs/stock-show-capture.md) | Recording the stock show from the spare control box, to replay it on the custom board |
 | [docs/future-improvements.md](docs/future-improvements.md) | Later upgrades: servo-driven eyes, radar tracking, eye sensor mounting notes |
 | [docs/index.html](docs/index.html) | The project site (GitHub Pages) |

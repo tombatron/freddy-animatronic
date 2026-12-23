@@ -4,8 +4,9 @@
 // Commands (each may carry "id"; the reply echoes it as {"evt":"ack"} or {"evt":"error"}):
 //   {"cmd":"stop"}
 //   {"cmd":"home"}                                       everything home
-//   {"cmd":"shoulder","side":"L|R|both","to":"up|down|home|stop|0..1"}   up = the arm's raise time
-//   {"cmd":"elbow","side":"L|R","pos":min..max,"ms":200..5000}   (right -700..350, left -690..550)
+// Full reference: docs/api.md
+//   {"cmd":"shoulder","side":"L|R|both","to":"up|down|home|stop|0..1"}   up = to the top switch (or the raise time)
+//   {"cmd":"elbow","side":"L|R|both","pos":min..max,"ms":200..5000}   limits are settings (state has min/max)
 //   {"cmd":"eyes","to":-100..100}  {"cmd":"eyes","sweep":true|false}
 //   {"cmd":"leds","effect":"off|steady|breathe|flicker|stock_flicker","level":0..100}
 //   {"cmd":"show","name":"demo","from":0}                play a show: homes first (or gets into the position at
@@ -16,7 +17,7 @@
 //   {"cmd":"unlock","pin":"...."}                        unlocks the settings commands for this connection
 //   {"cmd":"settings"}  {"cmd":"set","key":"...","value":n}  {"cmd":"settings_reset"}
 //   {"cmd":"pin","new":"...."}  {"cmd":"eyes_calibrate"}  {"cmd":"eyes_swap"}
-//   {"cmd":"arm_calibrate","side":"L|R"}                raise for the raise time, then time the lower to the bottom
+//   {"cmd":"arm_calibrate","side":"L|R"}                find the bottom, raise to the top, time the lower
 // Events out: {"evt":"state",...} pushed on change, {"evt":"log","lines":[...]}, {"evt":"settings",...}
 #pragma once
 #include <Arduino.h>
