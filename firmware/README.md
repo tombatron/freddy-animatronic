@@ -6,6 +6,7 @@ Each sketch lives in its own folder, as the Arduino IDE requires. Board: **ESP32
 | --- | --- | --- |
 | [freddy_logger](freddy_logger/) | Logs tap board rows 1–9 as real voltages (CSV, 200 Hz), with an event-marker button on GPIO10 | Listen only |
 | [freddy_head_monitor](freddy_head_monitor/) | Logs the six head wires plus the supply, pair differences and PWM ripple (CSV, 100 Hz) | Listen only |
+| [freddy_show_capture](freddy_show_capture/) | Records one stock show from the spare stock box: shoulder motors, home switches, eye motor, LEDs, speaker envelope, trigger and supply (100 Hz), plus every elbow frame from both arms. Can press the trigger itself through an optocoupler. See [stock-show-capture.md](../docs/stock-show-capture.md) | Listen only (optional trigger output) |
 | [freddy_sniffer](freddy_sniffer/) | Reads an elbow's serial line on GPIO17 and decodes every frame | Listen only |
 | [freddy_elbow_controller](freddy_elbow_controller/) | Drives an elbow: arrow-key jog, home/in/middle, go-to, range check, motion-sense calibration, checksum hunts | **Transmits**: stock board must be disconnected |
 | [freddy_head_test](freddy_head_test/) | Original serial head bench test (needs the eye home switch, now broken; superseded by freddy_head_web) on a TB6612: eye motor speed, reverse, aim by timing, glances; LED dimming, breathing, flicker. See [head-bench-test.md](../docs/head-bench-test.md) | **Drives the head**: stock board must be disconnected |

@@ -16,7 +16,7 @@ Built with a lot of help from Claude. Not affiliated with Spirit Halloween or th
 | --- | --- | --- |
 | 1 | Core and live control: drivers, safety, API, web page, over-the-air updates | Done |
 | 2a | Show engine: JSON shows, play from the page or the API, start part way in | Done |
-| 2b | Recreate the stock show by capturing the spare control box | Shelved for now |
+| 2b | Recreate the stock show by capturing the spare control box | Capture rig and sketch ready ([how](docs/stock-show-capture.md)); converter after the first capture |
 | 2c | Triggers and modes: PIR, trigger jack, armed/manual/asleep | Waiting on the PIR being wired up |
 | 3 | Sound: clips, live streaming, sound steps in shows | Done |
 | 4 | Voice: type-to-speak (Piper neural voices, eSpeak fallback) with creepy/demon/robot effects | Done. The live voice changer is built, but needs HTTPS (a home server), so it stays hidden |
@@ -79,6 +79,7 @@ The page has five tabs. **Control** has the arms, eyes, lights, sound, Say somet
 | [docs/phase2-pcb.md](docs/phase2-pcb.md) | The controller PCB (rev A built, rev B ready): KiCad project, GPIO map, connectors, bring-up results and bodges, ordering, enclosure |
 | [docs/revA-bringup.md](docs/revA-bringup.md) · [docs/revA-board-pretest.md](docs/revA-board-pretest.md) | Bring-up checklist, and a trace-by-trace test of a bare board before soldering |
 | [docs/firmware-plan.md](docs/firmware-plan.md) | The firmware: design, safety, show format, sound, voice, API, web page, milestones, and what was learned on the bench |
+| [docs/stock-show-capture.md](docs/stock-show-capture.md) | Recording the stock show from the spare control box, to replay it on the custom board |
 | [docs/future-improvements.md](docs/future-improvements.md) | Later upgrades: servo-driven eyes, radar tracking, eye sensor mounting notes |
 | [docs/index.html](docs/index.html) | The project site (GitHub Pages) |
 | [hardware/controller/](hardware/controller/) | KiCad project, fab files (in JLCPCB's format; rev A was made by PCBWay), renders, enclosure, BOM, net list |
