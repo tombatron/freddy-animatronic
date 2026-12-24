@@ -2,6 +2,8 @@
 
 Everything the web page does goes through this API, so a program on a PC, like an AI that talks to people, can do all of it too. This is the reference, written from the firmware source (`firmware/freddy`, version 1.10). The source of truth is `api.cpp`, `web.cpp`, `audio.cpp` and `show.cpp`.
 
+Building an AI controller? Start with the [handoff guide](ai-controller-guide.md).
+
 ## At a glance
 
 - **One WebSocket** at `ws://<freddy-ip>/api` carries commands (JSON) in, and state, log and replies (JSON) out. Live audio goes up the same socket as binary frames.

@@ -79,6 +79,7 @@ The page has five tabs. **Control** has the arms, eyes, lights, sound, Say somet
 | [docs/phase2-pcb.md](docs/phase2-pcb.md) | The controller PCB (rev A built, rev B ready): KiCad project, GPIO map, connectors, bring-up results and bodges, ordering, enclosure |
 | [docs/revA-bringup.md](docs/revA-bringup.md) · [docs/revA-board-pretest.md](docs/revA-board-pretest.md) | Bring-up checklist, and a trace-by-trace test of a bare board before soldering |
 | [docs/firmware-plan.md](docs/firmware-plan.md) | The firmware: design, safety, show format, sound, voice, API, web page, milestones, and what was learned on the bench |
+| [docs/ai-controller-guide.md](docs/ai-controller-guide.md) | Handoff guide for building an AI conversation controller: architecture, the protocol, pacing rules, streaming TTS, a tested Python client, LLM tool design |
 | [docs/api.md](docs/api.md) | The API reference: WebSocket commands and state, live audio streaming, HTTP endpoints, and notes for building a conversational controller |
 | [docs/stock-show-capture.md](docs/stock-show-capture.md) | Recording the stock show from the spare control box, to replay it on the custom board |
 | [docs/future-improvements.md](docs/future-improvements.md) | Later upgrades: servo-driven eyes, radar tracking, eye sensor mounting notes |
